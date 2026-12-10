@@ -4,7 +4,7 @@
  Hotspot Analysis v4.1.0
                                  A QGIS plugin
  LISA statistics for geographical cluster detection (Getis-Ord Gi*,
- Local Moran’s I, Bivariate Local Moran’s I) — Processing framework,
+ Local Moran’s I, Bivariate Local Moran’s I), Processing framework,
  QGIS 3.22+ and 4.x.
                              -------------------
         begin                : 2017-02-22

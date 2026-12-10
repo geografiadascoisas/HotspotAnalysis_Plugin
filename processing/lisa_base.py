@@ -58,8 +58,8 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
         "Queen's Contiguity (polygons only)",
     ]
     DISTANCE_OPTIONS = [
-        'Euclidean — p=2 (standard for geographic data)',
-        'Manhattan — p=1',
+        'Euclidean (p=2, standard for geographic data)',
+        'Manhattan (p=1)',
     ]
 
     # Set by each subclass.
@@ -169,7 +169,7 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
 
         param = QgsProcessingParameterBoolean(
             self.BINARY_WEIGHTS,
-            'Binary weights (0/1) — unchecked = continuous (distance-decay)',
+            'Binary weights (0/1); unchecked = continuous (distance-decay)',
             defaultValue=True,
         )
         param.setHelp(self.BINARY_HELP)
@@ -208,7 +208,7 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
 
         param = QgsProcessingParameterBoolean(
             self.TWO_TAILED,
-            'Two-tailed p-value  (v1 compatibility — see help)',
+            'Two-tailed p-value  (v1 compatibility, see help)',
             defaultValue=False,
         )
         param.setHelp(two_tailed_help)
@@ -411,7 +411,7 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
             if not threshold:
                 threshold = min_threshold_from_coords(coords, p_metric)
                 feedback.pushInfo(
-                    f'No threshold provided — using minimum spanning distance: '
+                    f'No threshold provided; using minimum spanning distance: '
                     f'{threshold:.4f}'
                 )
             return threshold
@@ -430,7 +430,7 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
             max_t  = d_min * 5.0
             step_t = d_min * 0.5
             feedback.pushInfo(
-                f'No range provided — auto-derived from data: '
+                f'No range provided; auto-derived from data: '
                 f'min={min_t:.4f}  max={max_t:.4f}  step={step_t:.4f}'
             )
         elif step_t <= 0 or max_t <= min_t:
@@ -484,7 +484,7 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
 
         feedback.setProgress(100)
         feedback.pushInfo(
-            f'{label} complete — {int(data.valid.sum())} features computed'
+            f'{label} complete: {int(data.valid.sum())} features computed'
             + (f', {data.n_nan} excluded (NULL)' if data.n_nan > 0 else '')
             + f'  |  {data.weights_label}'
         )

@@ -2,7 +2,7 @@
 name=Hotspot Analysis v3
 qgisMinimumVersion=3.22
 qgisMaximumVersion=4.99
-description=LISA statistics for geographical cluster detection (Getis-Ord Gi*, Local Moran's I, Bivariate Local Moran's I) — Processing framework, QGIS 3.22+ and 4.x.
+description=LISA statistics for geographical cluster detection (Getis-Ord Gi*, Local Moran's I, Bivariate Local Moran's I), Processing framework, QGIS 3.22+ and 4.x.
 version=4.1.0
 author=Abimael Cereda Junior
 email=ceredajunior@geografiadascoisas.com.br
@@ -61,20 +61,20 @@ changelog=
     4.0.0
         - Complete migration to QGIS Processing framework (QgsProcessingAlgorithm)
         - Three independent algorithms in the Processing Toolbox, Graphical Modeler, and batch mode
-        - Compatible with QGIS 3.22+ and 4.x via qgis.PyQt — no custom dialog required
+        - Compatible with QGIS 3.22+ and 4.x via qgis.PyQt; no custom dialog required
         - Provider structure: Hotspot Analysis v4 > LISA (extensible for future methods)
-        - Fixed: G_Local now uses star=True — correct Gi* definition; previous versions
+        - Fixed: G_Local now uses star=True, the correct Gi* definition; previous versions
           computed Gi (star=False), a different statistic
-        - Fixed: p-values use 1-Phi(|Z|) — one-tailed with absolute Z-score, aligned with
+        - Fixed: p-values use 1-Phi(|Z|): one-tailed with absolute Z-score, aligned with
           GeoDa and Ord & Getis (1995); previous versions used signed Z causing cold spots
           to be invisible in output styles
-        - Fixed: removed Z-score sign flip for datasets with negative mean — methodological
+        - Fixed: removed Z-score sign flip for datasets with negative mean: methodological
           bug present since v1 with no reference implementation support
         - Fixed: output field names changed from hyphens (Z-score, p-value, q-value) to
-          underscores (Z_score, p_value, q_value) — hyphens broke QML filter expressions
+          underscores (Z_score, p_value, q_value): hyphens broke QML filter expressions
           silently, causing Moran styles to never work in any prior release
         - New parameter: binary vs continuous spatial weights (binary=True/False)
-        - New parameter: distance metric — Euclidean (p=2) or Manhattan (p=1)
+        - New parameter: distance metric: Euclidean (p=2) or Manhattan (p=1)
         - New parameter: Two-tailed p-value checkbox for v1/v3.x backward compatibility
         - Automatic threshold detection using maximum nearest-neighbour distance (KDTree)
         - Automatic threshold range derivation when optimization fields are left empty

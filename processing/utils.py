@@ -164,24 +164,24 @@ def dependency_error_message(original_error: str = "") -> str:
     if "numba" in original_error.lower() or "numpy" in original_error.lower():
         numba_hint = (
             "Detected cause: numba version conflict with this QGIS's NumPy.\n"
-            "Fix — open the OSGeo4W Shell and run:\n"
+            "Fix: open the OSGeo4W Shell and run:\n"
             "  python -m pip install --upgrade numba\n\n"
         )
 
     if sys.platform.startswith("win"):
         install = (
-            "General install — open the OSGeo4W Shell and run:\n"
+            "General install: open the OSGeo4W Shell and run:\n"
             "  python -m pip install libpysal esda\n"
         )
     elif sys.platform == "darwin":
         install = (
-            "macOS — open Terminal and run:\n"
+            "macOS: open Terminal and run:\n"
             "  /Applications/QGIS.app/Contents/MacOS/bin/python3 "
             "-m pip install libpysal esda\n"
         )
     else:
         install = (
-            "Linux — use the same Python interpreter as QGIS:\n"
+            "Linux: use the same Python interpreter as QGIS:\n"
             "  python3 -m pip install libpysal esda\n"
         )
 

@@ -16,7 +16,7 @@ Repository: https://github.com/danioxoli/HotSpotAnalysis_Plugin
 
 > Oxoli, D., Prestifilippo, G., Bertocchi, D., Zurbaràn, M. (2017).
 > Enabling spatial autocorrelation mapping in QGIS: The Hotspot Analysis Plugin.
-> *GEAM — Geoingegneria Ambientale e Mineraria*, 151(2), 45–50.
+> *GEAM. Geoingegneria Ambientale e Mineraria*, 151(2), 45–50.
 
 ---
 
@@ -42,7 +42,7 @@ The output layer includes:
 - `Z_score`  
 - `p_value`  
 - `q_value` (for Moran's I only)  
-- `p_fdr` — Benjamini-Hochberg adjusted p-value for multiple comparisons  
+- `p_fdr`: Benjamini-Hochberg adjusted p-value for multiple comparisons  
 - All original attributes preserved
 
 ---
@@ -210,14 +210,14 @@ These must be installed in the same Python environment used by QGIS.
 > in QGIS 3.44 and 4.4), so the dependencies are not installed automatically.
 > **Install them with the manual commands below.**
 
-#### Windows — OSGeo4W Shell (most users)
+#### Windows: OSGeo4W Shell (most users)
 
 Open the **OSGeo4W Shell** (from the Start Menu, under QGIS) and run:
 ```
 python -m pip install libpysal esda
 ```
 
-#### Windows — Standalone QGIS installer
+#### Windows: standalone QGIS installer
 
 If the automatic installation did not occur, open the **OSGeo4W Shell**
 included with your QGIS installation and run the same command above.
@@ -274,7 +274,7 @@ If SciPy is not installed, the plugin uses a safe O(n²) fallback.
 To execute any hotspot or LISA analysis:
 
 - The input layer must be **point** or **polygon** geometry
-- The layer must be in a **projected CRS** (metres, not degrees) —
+- The layer must be in a **projected CRS** (metres, not degrees), because
   distance-based weights depend on correct distance units
 - The analysis field must be **numeric**
 - Any vector format is supported (GeoPackage, Shapefile, PostGIS, etc.)
@@ -354,9 +354,9 @@ Since v4.1.0 the algorithm dialogs show only the essential parameters. *Distance
 |---|---|
 | **Distance Band** | All features within the threshold distance are neighbours. For polygon layers, distances are computed between centroids. |
 | **KNN** | Each feature has exactly K neighbours (useful when density is uneven). For polygon layers, distances are computed between centroids. |
-| **Queen's Contiguity** | Polygon layers only — polygons sharing an edge or a vertex are neighbours. Works with any vector format (Shapefile, GeoPackage, PostGIS, memory layers). |
+| **Queen's Contiguity** | Polygon layers only: polygons sharing an edge or a vertex are neighbours. Works with any vector format (Shapefile, GeoPackage, PostGIS, memory layers). |
 
-Queen's Contiguity is available for polygon layers only; selecting it with a point layer raises an error. Distance Band and KNN are available for both layer types but use centroid coordinates for polygon layers — a warning is shown in the log when this occurs.
+Queen's Contiguity is available for polygon layers only; selecting it with a point layer raises an error. Distance Band and KNN are available for both layer types but use centroid coordinates for polygon layers; a warning is shown in the log when this occurs.
 
 ### Distance threshold (Distance Band)
 
@@ -399,11 +399,11 @@ Divides each weight by the row sum so all rows sum to 1.
 
 | Value | Effect |
 |---|---|
-| **0** | Normal approximation (analytic p-value; fast). **Gi\* only** — local Moran (univariate and bivariate) requires at least 1 permutation |
-| **999** | Default for all algorithms — follows GeoDa and PySAL conventions |
+| **0** | Normal approximation (analytic p-value; fast). **Gi\* only**; local Moran (univariate and bivariate) requires at least 1 permutation |
+| **999** | Default for all algorithms; follows GeoDa and PySAL conventions |
 | **9999** | Higher precision; use for publication-quality results |
 
-All three algorithms default to **999 permutations**, consistent with GeoDa and PySAL/esda (Anselin 1995; Ord & Getis 1995). The permutation procedure is statistically identical across Gi*, Local Moran's I, and Bivariate Local Moran's I — there is no methodological basis for using a different default between them. For Gi\*, set to 0 for a fast analytical approximation (normal distribution), which is less robust for small or irregular neighbourhood structures. `esda` provides no analytical approximation for local Moran's I, so both Moran algorithms require at least 1 permutation (as in GeoDa).
+All three algorithms default to **999 permutations**, consistent with GeoDa and PySAL/esda (Anselin 1995; Ord & Getis 1995). The permutation procedure is statistically identical across Gi*, Local Moran's I, and Bivariate Local Moran's I; there is no methodological basis for using a different default between them. For Gi\*, set to 0 for a fast analytical approximation (normal distribution), which is less robust for small or irregular neighbourhood structures. `esda` provides no analytical approximation for local Moran's I, so both Moran algorithms require at least 1 permutation (as in GeoDa).
 
 ---
 
@@ -598,7 +598,7 @@ Not comparable by design:
 
 ## Multiple Comparisons and FDR Correction
 
-When running LISA statistics on N features, N hypothesis tests are performed simultaneously. With a naive threshold of α = 0.05, approximately 5% of features may appear significant purely by chance — false positives that increase with dataset size.
+When running LISA statistics on N features, N hypothesis tests are performed simultaneously. With a naive threshold of α = 0.05, approximately 5% of features may appear significant purely by chance: false positives that increase with dataset size.
 
 The `p_fdr` field applies the **Benjamini-Hochberg (BH) procedure** to control the False Discovery Rate, following the spatial adaptation by Caldas de Castro & Singer (2006). The algorithm:
 
@@ -608,7 +608,7 @@ The `p_fdr` field applies the **Benjamini-Hochberg (BH) procedure** to control t
 
 **How to use `p_fdr`:** filter or style features by `p_fdr < 0.05` or `p_fdr < 0.01` instead of `p_value`. Features that pass the FDR threshold are significant after accounting for multiple comparisons.
 
-**Note on Bonferroni vs FDR:** Bonferroni correction (`α / N`) is far too conservative for spatial data because neighbouring features are not independent — the effective number of independent tests is much smaller than N. FDR is the standard approach for LISA, as implemented in GeoDa.
+**Note on Bonferroni vs FDR:** Bonferroni correction (`α / N`) is far too conservative for spatial data because neighbouring features are not independent: the effective number of independent tests is much smaller than N. FDR is the standard approach for LISA, as implemented in GeoDa.
 
 **Note on analytical p-values (permutations = 0, Gi* only):** FDR is most meaningful when applied to permutation-based pseudo p-values. When using the analytical normal approximation, `p_fdr` is still valid but provides less empirical grounding. The log will note this when permutations = 0.
 
@@ -618,13 +618,13 @@ The `p_fdr` field applies the **Benjamini-Hochberg (BH) procedure** to control t
 
 Features with `NULL` or `NaN` in the analysis field are **automatically excluded** from computation. Their output fields (`Z_score`, `p_value`, `q_value`, `p_fdr`) will contain `NaN`. A warning is printed in the processing log listing how many features were excluded.
 
-This is the same approach used by GeoDa (Caldas de Castro & Singer 2006). The alternative — treating NaN as zero or raising an error — would either silently distort results or prevent analysis on datasets that naturally contain gaps.
+This is the same approach used by GeoDa (Caldas de Castro & Singer 2006). The alternatives, treating NaN as zero or raising an error, would either silently distort results or prevent analysis on datasets that naturally contain gaps.
 
 **Technical background:** the `esda` library uses `y.mean()` and `y.std()` (not their NaN-safe equivalents), so a single NULL value corrupts the mean and standard deviation used to compute the statistic for *all* features. Excluding NaN features before passing the array to `esda` prevents this silent corruption.
 
 **For Bivariate Local Moran's I:** a feature is excluded if *either* Field X or Field Y is NULL/NaN.
 
-**Spatial weights:** Queen's Contiguity is built directly from the valid feature geometries using `libpysal.weights.Queen.from_iterable()` with Shapely geometries converted via WKT. This approach works with any vector provider and naturally excludes NaN features — no post-hoc subsetting is needed.
+**Spatial weights:** Queen's Contiguity is built directly from the valid feature geometries using `libpysal.weights.Queen.from_iterable()` with Shapely geometries converted via WKT. This approach works with any vector provider and naturally excludes NaN features, so no post-hoc subsetting is needed.
 
 ---
 
