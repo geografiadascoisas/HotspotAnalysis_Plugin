@@ -26,7 +26,7 @@ Hotspot Analysis v3 is a QGIS plugin implementing **Local Indicators of Spatial 
 
 The plugin is designed to be **scientific and didactic**: each methodological choice is either a parameter or a fixed, documented default, and this documentation explains the reasoning behind each one, aligned with the original references and GeoDa conventions.
 
-**About the name:** *v3* is the third generation of the plugin: the original plugin by Oxoli et al. (up to 1.x), its update for QGIS 3 by the same authors (2.0.0), and this maintained version (3.0 onwards). Version numbers continue on their own: version 4.0 moved the plugin to the Processing framework, with a full methodological revision, and the current version is 4.1.0.
+**About the name:** *v3* is the third generation of the plugin: the original plugin by Oxoli et al. (up to 1.x), its update for QGIS 3 by the same authors (2.0.0), and this maintained version (3.0 onwards). Version numbers continue on their own: version 4.0 moved the plugin to the Processing framework, with a full methodological revision, and the current version is 4.1.1.
 
 Available in the QGIS **Processing Toolbox** under *Hotspot Analysis → LISA*:
 
@@ -73,6 +73,8 @@ qgis_process run hotspotanalysis:getisordgistar -- INPUT=demo_data.shp FIELD=att
 ---
 
 ## NEW in Version 4.1
+
+- **4.1.1:** QGIS enums written in the fully qualified form required by the Qt6 check of the QGIS plugin repository; results unchanged.
 
 - **Gi\*: binary weights only**: the Gi\* z-score follows the Ord & Getis (1995) formula; row standardization, which has no effect on it, is ignored (see *Binary weights* and *Validation*).
 - **Row standardization is on by default for both Moran algorithms**, as in GeoDa. `LISA_I` and `SP_LAG` then equal GeoDa's values.
@@ -259,7 +261,7 @@ your QGIS.
 
 ### Tested versions
 
-Version 4.1.0 was tested on **QGIS 3.44 LTR** and **QGIS 4.4** (Windows,
+Version 4.1.1 was tested on **QGIS 3.44 LTR** and **QGIS 4.4** (Windows,
 libpysal 4.13, esda 2.8). The declared minimum is QGIS 3.22, but versions
 older than 3.44 were not tested for this release; please report any problem
 in the issue tracker.
@@ -616,7 +618,7 @@ Latest presentation available here: http://www.slideshare.net/danieleoxoli/hotsp
 
 If you use this plugin in published work, please cite the plugin version and the original publication:
 
-> Cereda Junior, A., Oxoli, D., Prestifilippo, G., Zurbaràn, M., Shaji, S. (2026). *Hotspot Analysis v3: LISA statistics for QGIS*, version 4.1.0. https://github.com/geografiadascoisas/HotSpotAnalysis_Plugin
+> Cereda Junior, A., Oxoli, D., Prestifilippo, G., Zurbaràn, M., Shaji, S. (2026). *Hotspot Analysis v3: LISA statistics for QGIS*, version 4.1.1. https://github.com/geografiadascoisas/HotSpotAnalysis_Plugin
 
 > Oxoli, D., Prestifilippo, G., Bertocchi, D., Zurbaràn, M. (2017). Enabling spatial autocorrelation mapping in QGIS: The Hotspot Analysis Plugin. *GEAM. Geoingegneria Ambientale e Mineraria*, 151(2), 45–50.
 

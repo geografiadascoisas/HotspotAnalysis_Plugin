@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use this plugin in your research, please cite it as below, together with the original plugin publication."
 type: software
 title: "Hotspot Analysis v3: LISA statistics for QGIS (Getis-Ord Gi*, Local Moran's I, Bivariate Local Moran's I)"
-version: 4.1.0
+version: 4.1.1
 authors:
   - family-names: "Cereda Junior"
     given-names: "Abimael"

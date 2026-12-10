@@ -95,8 +95,8 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
     def _add_input_parameter(self):
         param = QgsProcessingParameterVectorLayer(
             self.INPUT, 'Input layer',
-            types=[QgsProcessing.TypeVectorPoint,
-                   QgsProcessing.TypeVectorPolygon],
+            types=[QgsProcessing.SourceType.TypeVectorPoint,
+                   QgsProcessing.SourceType.TypeVectorPolygon],
         )
         param.setHelp('Point or polygon vector layer.')
         self.addParameter(param)
@@ -105,7 +105,7 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
         param = QgsProcessingParameterField(
             name, description,
             parentLayerParameterName=self.INPUT,
-            type=QgsProcessingParameterField.Numeric,
+            type=QgsProcessingParameterField.DataType.Numeric,
         )
         param.setHelp(help_text)
         self.addParameter(param)
@@ -121,7 +121,7 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
 
         param = QgsProcessingParameterNumber(
             self.THRESHOLD, 'Distance threshold (Distance Band)',
-            type=QgsProcessingParameterNumber.Double,
+            type=QgsProcessingParameterNumber.Type.Double,
             optional=True, minValue=0.0,
         )
         param.setHelp('Maximum distance to consider a feature a neighbour (Distance Band). Leave empty to use the smallest distance that gives every feature at least one neighbour.')
@@ -137,7 +137,7 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
 
         param = QgsProcessingParameterNumber(
             self.MIN_T, 'Minimum distance (optimization)',
-            type=QgsProcessingParameterNumber.Double,
+            type=QgsProcessingParameterNumber.Type.Double,
             optional=True, minValue=0.0,
         )
         param.setHelp('Lower bound for automatic threshold optimisation.')
@@ -146,7 +146,7 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
 
         param = QgsProcessingParameterNumber(
             self.MAX_T, 'Maximum distance (optimization)',
-            type=QgsProcessingParameterNumber.Double,
+            type=QgsProcessingParameterNumber.Type.Double,
             optional=True, minValue=0.0,
         )
         param.setHelp('Upper bound for automatic threshold optimisation.')
@@ -155,7 +155,7 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
 
         param = QgsProcessingParameterNumber(
             self.STEP_T, 'Step (optimization)',
-            type=QgsProcessingParameterNumber.Double,
+            type=QgsProcessingParameterNumber.Type.Double,
             optional=True, minValue=1.0,
         )
         param.setHelp('Increment step for automatic threshold optimisation.')
@@ -164,7 +164,7 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
 
         param = QgsProcessingParameterNumber(
             self.KNN_K, 'K neighbors (KNN)',
-            type=QgsProcessingParameterNumber.Integer,
+            type=QgsProcessingParameterNumber.Type.Integer,
             optional=True, minValue=1, defaultValue=5,
         )
         param.setHelp('Number of nearest neighbours (KNN only).')
@@ -203,7 +203,7 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
         param = QgsProcessingParameterNumber(
             self.PERMUTATIONS,
             permutations_label,
-            type=QgsProcessingParameterNumber.Integer,
+            type=QgsProcessingParameterNumber.Type.Integer,
             minValue=permutations_min, defaultValue=999,
         )
         param.setHelp(permutations_help)
@@ -221,7 +221,7 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
         if with_seed:
             param = QgsProcessingParameterNumber(
                 self.SEED, 'Random Seed',
-                type=QgsProcessingParameterNumber.Integer,
+                type=QgsProcessingParameterNumber.Type.Integer,
                 defaultValue=123456789,
             )
             param.setHelp(
@@ -296,12 +296,12 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
 
         geom_type = source.geometryType()
 
-        if geom_type == QgsWkbTypes.PointGeometry and weights_type == 2:
+        if geom_type == QgsWkbTypes.GeometryType.PointGeometry and weights_type == 2:
             raise QgsProcessingException(
                 "Queen's Contiguity requires a polygon layer."
             )
 
-        if geom_type == QgsWkbTypes.PolygonGeometry and weights_type in (0, 1):
+        if geom_type == QgsWkbTypes.GeometryType.PolygonGeometry and weights_type in (0, 1):
             feedback.pushWarning(
                 "Distance-based weights for polygon layers use feature centroids, "
                 "not polygon boundaries. For topology-based weights, consider "
@@ -314,7 +314,7 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
             attrs = feat.attributes()
             rows.append([to_float(attrs[i]) for i in indices])
             geom = feat.geometry()
-            if geom_type == QgsWkbTypes.PointGeometry:
+            if geom_type == QgsWkbTypes.GeometryType.PointGeometry:
                 pt = geom.asPoint()
             else:
                 pt = geom.centroid().asPoint()
@@ -483,7 +483,7 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
             out_feat = QgsFeature(out_fields)
             out_feat.setGeometry(feat.geometry())
             out_feat.setAttributes(feat.attributes() + extra)
-            sink.addFeature(out_feat, QgsFeatureSink.FastInsert)
+            sink.addFeature(out_feat, QgsFeatureSink.Flag.FastInsert)
 
         feedback.setProgress(100)
         feedback.pushInfo(
@@ -492,7 +492,7 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
             + f'  |  {data.weights_label}'
         )
 
-        if data.source.geometryType() == QgsWkbTypes.PointGeometry:
+        if data.source.geometryType() == QgsWkbTypes.GeometryType.PointGeometry:
             qml_name = self.STYLE_POINT
         else:
             qml_name = self.STYLE_POLYGON

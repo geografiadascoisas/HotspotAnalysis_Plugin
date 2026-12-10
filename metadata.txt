@@ -3,7 +3,7 @@ name=Hotspot Analysis v3
 qgisMinimumVersion=3.22
 qgisMaximumVersion=4.99
 description=LISA statistics for geographical cluster detection (Getis-Ord Gi*, Local Moran's I, Bivariate Local Moran's I), Processing framework, QGIS 3.22+ and 4.x.
-version=4.1.0
+version=4.1.1
 author=Abimael Cereda Junior
 email=ceredajunior@geografiadascoisas.com.br
 
@@ -16,6 +16,10 @@ repository=https://github.com/geografiadascoisas/HotSpotAnalysis_Plugin
 homepage=https://github.com/geografiadascoisas/HotSpotAnalysis_Plugin
 
 changelog=
+    4.1.1
+        - Qt6: fully qualified QGIS enums, as required by the Qt6 check of the plugin
+          repository (no change in results)
+
     4.1.0
         - Changed: row standardization is now ON by default for Local Moran's I and
           Bivariate Local Moran's I, as in GeoDa. LISA_I and SP_LAG now equal
