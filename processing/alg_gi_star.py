@@ -89,8 +89,8 @@ class GetisOrdGiStar(LisaAlgorithm):
             'Default 999. 0 = analytical approximation (faster but less robust).<br>'
             '<i>Random Seed</i> (advanced): seed for the permutation generator. '
             'Default 123456789. The same seed gives the same p-values.<br>'
-            '<i>Two-tailed p-value</i> (advanced): Doubles the p-value, as in plugin versions '
-            '1 and 3.x. One-tailed is the default.</p>'
+            '<i>Two-tailed p-value</i> (advanced): Doubles the p-value, as in the original '
+            'plugin and versions 3.x. One-tailed is the default.</p>'
             '<p><b>Output fields</b><br>'
             '<i>Z_score</i>: standardised Gi* value<br>'
             '<i>p_value</i>: one-tailed pseudo p-value from the permutations '
@@ -124,7 +124,7 @@ class GetisOrdGiStar(LisaAlgorithm):
             'Monte Carlo simulations to compute the p-value (conditional permutation, '
             'Anselin 1995). Default 999. '
             '0 = analytical approximation (faster but less robust).',
-            'Doubles the p-value, as in plugin versions 1 and 3.x. One-tailed is the default.',
+            'Doubles the p-value, as in the original plugin and versions 3.x. One-tailed is the default.',
             with_seed=True,
         )
         self._add_output_parameter('Gi* output')

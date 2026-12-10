@@ -2,7 +2,7 @@
   <img src="hotspot.png" alt="Hotspot Analysis Plugin" width="80">
 </p>
 
-# Hotspot Analysis v4: Geographical cluster detection
+# Hotspot Analysis v3: Geographical cluster detection
 
 Modernized and maintained by **Abimael Cereda Junior**  
 Email: **ceredajunior@geografiadascoisas.com.br**  
@@ -22,11 +22,11 @@ Repository: https://github.com/danioxoli/HotSpotAnalysis_Plugin
 
 ## Overview
 
-Hotspot Analysis v4 is a QGIS plugin implementing **Local Indicators of Spatial Association (LISA)** using the Python libraries **libpysal** and **esda**. Version 4 migrates the plugin to the **QGIS Processing framework**, making all three algorithms available in the Processing Toolbox, the Graphical Modeler and batch processing - with no custom dialog required.
+Hotspot Analysis v3 is a QGIS plugin implementing **Local Indicators of Spatial Association (LISA)** using the Python libraries **libpysal** and **esda**. Since version 4.0 the plugin no longer has its own dialog: it is built entirely on the **QGIS Processing framework**, following QGIS best practices, so the three algorithms run from the Processing Toolbox and can be used in the **Graphical Modeler**, in **batch processing** and from the **Python console**.
 
 The plugin is designed to be **scientific and didactic**: each methodological choice is either a parameter or a fixed, documented default, and this documentation explains the reasoning behind each one, aligned with the original references and GeoDa conventions.
 
-In the QGIS Plugin Repository the plugin is listed under its historical name **Hotspot Analysis v3**; the current plugin version is 4.1.0.
+**About the name:** *v3* is the third generation of the plugin: the original plugin by Oxoli et al. (up to 1.x), its update for QGIS 3 by the same authors (2.0.0), and this maintained version (3.0 onwards). Version numbers continue on their own: version 4.0 moved the plugin to the Processing framework, with a full methodological revision, and the current version is 4.1.0.
 
 Available in the QGIS **Processing Toolbox** under *Hotspot Analysis → LISA*:
 
@@ -79,11 +79,11 @@ The Moran algorithms are `hotspotanalysis:moranlocal` (parameter `FIELD`) and `h
 
 ## NEW in Version 4.0
 
-- **Processing framework migration**: all three algorithms are now available in the QGIS Processing Toolbox, Graphical Modeler and Python console (`processing.run(…)`). No custom dialog.
+- **Processing framework migration**: the plugin's own dialog was replaced by the QGIS Processing framework, following QGIS best practices. All three algorithms are available in the Processing Toolbox, the Graphical Modeler, batch processing and the Python console (`processing.run(…)`).
 - **Qt5/Qt6 compatible** via `qgis.PyQt` - works on QGIS 3.22+ and QGIS 4.x.
 - **Methodological changes** aligned with GeoDa and the original references:
   - `G_Local` now uses `star=True` - the correct definition of Gi* (missing in v3.x, which computed Gi instead)
-  - p-values are one-tailed (v1 and v3.x reported two-tailed p-values); the **Two-tailed p-value** option reproduces the earlier convention
+  - p-values are one-tailed (the original plugin and versions 3.x reported two-tailed p-values); the **Two-tailed p-value** option reproduces the earlier convention
 - **New user parameters**:
   - **Binary vs continuous weights** (`binary=True/False`) - choose between binary (0/1) neighbourhood weights or continuous distance-decay weights
   - **Distance metric** - Euclidean (p=2, standard) or Manhattan (p=1)
@@ -154,7 +154,7 @@ methodological questions especially welcome.
 
 ### Plugin
 
-Hotspot Analysis v4 can be installed in **two ways**:
+Hotspot Analysis v3 can be installed in **two ways**:
 
 1. **Directly from the official QGIS Plugin Repository** (recommended)  
 2. **Manually via ZIP package** (for offline installation or unreleased versions)
@@ -194,7 +194,7 @@ Inside QGIS:
 
 ### Required Python Dependencies
 
-Hotspot Analysis v4 requires two Python libraries: `libpysal` and `esda`.
+Hotspot Analysis v3 requires two Python libraries: `libpysal` and `esda`.
 These must be installed in the same Python environment used by QGIS.
 `pip` also installs their own dependencies, including **SciPy**, which the
 plugin uses directly (KDTree for distances and the normal distribution for
@@ -458,13 +458,13 @@ Checking **Two-tailed p-value** doubles the p-value:
 p_two = min(2 × p, 1.0)
 ```
 
-This is the convention of versions 1 and 3.x of this plugin and of some commercial GIS software; use it to compare with those results. The style thresholds do not change, so with this option fewer features are classified as significant.
+This is the convention of the original plugin, of versions 3.x and of some commercial GIS software; use it to compare with those results. The style thresholds do not change, so with this option fewer features are classified as significant.
 
 ---
 
 ## Alignment with GeoDa
 
-| Aspect | GeoDa | This plugin (v4.1) |
+| Aspect | GeoDa | This plugin (4.1) |
 |---|---|---|
 | Gi\* | Local G and G\* | Gi\* (`star=True`) |
 | p-value | permutation pseudo p, one-tailed | same; analytical p with 0 permutations (Gi\* only) |
@@ -483,7 +483,7 @@ The libpysal/esda library is maintained by the **PySAL developers network**, whi
 
 Checked against the source code of the earlier versions.
 
-| Aspect | v1 (original) | v3.x | v4.1 |
+| Aspect | Original 2.0.0 (Oxoli et al.) | 3.x | 4.1 |
 |---|---|---|---|
 | Gi\* variant | Gi\* (`star=True`) | Gi (`star` missing) | Gi\* (`star=True`) |
 | p-value | two-tailed | two-tailed | one-tailed (two-tailed optional) |
@@ -610,7 +610,7 @@ Latest presentation available here: http://www.slideshare.net/danieleoxoli/hotsp
 
 If you use this plugin in published work, please cite the plugin version and the original publication:
 
-> Cereda Junior, A., Oxoli, D., Prestifilippo, G., Bertocchi, D., Zurbaràn, M. (2026). *Hotspot Analysis: LISA statistics for QGIS*, version 4.1.0. https://github.com/geografiadascoisas/HotSpotAnalysis_Plugin
+> Cereda Junior, A., Oxoli, D., Prestifilippo, G., Bertocchi, D., Zurbaràn, M. (2026). *Hotspot Analysis v3: LISA statistics for QGIS*, version 4.1.0. https://github.com/geografiadascoisas/HotSpotAnalysis_Plugin
 
 > Oxoli, D., Prestifilippo, G., Bertocchi, D., Zurbaràn, M. (2017). Enabling spatial autocorrelation mapping in QGIS: The Hotspot Analysis Plugin. *GEAM. Geoingegneria Ambientale e Mineraria*, 151(2), 45–50.
 

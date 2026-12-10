@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 /***************************************************************************
- Hotspot Analysis v4.1.0
+ Hotspot Analysis v3, version 4.1.0
                                  A QGIS plugin
  LISA statistics for geographical cluster detection (Getis-Ord Gi*,
  Local Moran’s I, Bivariate Local Moran’s I), Processing framework,

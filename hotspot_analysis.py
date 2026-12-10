@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Hotspot Analysis v4: QGIS Processing Plugin
+Hotspot Analysis v3 (version 4.x): QGIS Processing Plugin
 
 Geographical cluster detection using LISA statistics:
   - Getis-Ord Gi*  (Getis & Ord 1992; Ord & Getis 1995)

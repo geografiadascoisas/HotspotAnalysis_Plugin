@@ -26,7 +26,7 @@ class HotspotProvider(QgsProcessingProvider):
         return 'Hotspot Analysis'
 
     def longName(self):
-        return 'Hotspot Analysis v4'
+        return 'Hotspot Analysis v3'
 
     def icon(self):
         icon_path = os.path.join(os.path.dirname(__file__), '..', 'hotspot.png')

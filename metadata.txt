@@ -59,22 +59,23 @@ changelog=
           as in GeoDa; Gi* used a fixed seed of 12345 before)
         - Documentation: README corrected (p-values, dependencies, tested QGIS
           versions, history of earlier versions checked against their source code)
-          with a Python quick start; CITATION.cff added
+          with a Python quick start; CITATION.cff added; plugin name (v3, third
+          generation) and version numbers (4.x) explained
 
     4.0.0
         - Complete migration to QGIS Processing framework (QgsProcessingAlgorithm)
         - Three independent algorithms in the Processing Toolbox, Graphical Modeler, and batch mode
         - Compatible with QGIS 3.22+ and 4.x via qgis.PyQt; no custom dialog required
-        - Provider structure: Hotspot Analysis v4 > LISA (extensible for future methods)
+        - Provider structure: Hotspot Analysis > LISA (extensible for future methods)
         - Fixed: G_Local now uses star=True, the correct Gi* definition; v3.x
           computed Gi (star=False), a different statistic
         - Changed: p-values are one-tailed (1-Phi(|Z|) or one-tailed permutation p);
-          v1 and v3.x reported two-tailed p-values (Two-tailed option)
+          the original plugin and versions 3.x reported two-tailed p-values (Two-tailed option)
         - Changed: output field names use underscores (Z_score, p_value, q_value)
           instead of hyphens
         - New parameter: binary vs continuous spatial weights (binary=True/False)
         - New parameter: distance metric: Euclidean (p=2) or Manhattan (p=1)
-        - New parameter: Two-tailed p-value checkbox for v1/v3.x backward compatibility
+        - New parameter: Two-tailed p-value checkbox for compatibility with earlier versions
         - Automatic threshold detection using maximum nearest-neighbour distance (KDTree)
         - Automatic threshold range derivation when optimization fields are left empty
         - StylePostProcessor pattern for correct QML application after layer load
