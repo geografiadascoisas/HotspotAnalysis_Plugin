@@ -107,6 +107,23 @@ def min_threshold_from_coords(coords):
         return mx
 
 
+def directed_pseudo_p(observed, simulations, dtype):
+    """
+    One-tailed pseudo p-value towards the observed tail: (k + 1) / (P + 1),
+    with k the simulated values at least as extreme as the observed one.
+
+    This is esda's current 'directed' p_sim, computed here because esda has
+    announced that its default will change to two-sided, which would double
+    the p-values. dtype matches esda (float32 for Gi*, float64 for Moran).
+    """
+    simulations = np.asarray(simulations)
+    permutations = simulations.shape[1]
+    larger = (simulations >= np.asarray(observed)[:, None]).sum(axis=1)
+    lower_tail = (permutations - larger) < larger
+    larger = np.where(lower_tail, permutations - larger, larger)
+    return ((larger + 1.0) / (permutations + 1.0)).astype(dtype)
+
+
 def fdr_bh(p_values):
     """Benjamini-Hochberg adjusted p-values, in input order (Caldas de Castro & Singer 2006)."""
     p = np.asarray(p_values, dtype=float)
@@ -134,8 +151,6 @@ def dependency_error_message(original_error: str = "") -> str:
             "Detected cause: numba version conflict with this QGIS's NumPy.\n"
             "Fix — open the OSGeo4W Shell and run:\n"
             "  python -m pip install --upgrade numba\n\n"
-            "Alternative (avoids the numba dependency entirely):\n"
-            "  python -m pip install \"libpysal<4.10\" esda\n\n"
         )
 
     if sys.platform.startswith("win"):

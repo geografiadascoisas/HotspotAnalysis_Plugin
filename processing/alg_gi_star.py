@@ -16,7 +16,7 @@ import numpy as np
 from qgis.PyQt.QtCore import QVariant
 
 from .lisa_base import LisaAlgorithm
-from .utils import fdr_bh
+from .utils import fdr_bh, directed_pseudo_p
 
 
 class GetisOrdGiStar(LisaAlgorithm):
@@ -29,6 +29,30 @@ class GetisOrdGiStar(LisaAlgorithm):
 
     STYLE_POINT = 'hotspots_class.qml'
     STYLE_POLYGON = 'hotspots_class_poly.qml'
+
+    # esda's analytical Gi* variance is only valid for binary weights, and
+    # the Ord & Getis (1995) z-score is unchanged by rescaling a feature's
+    # weights. Hence binary weights only, and row standardization ignored,
+    # which reproduces ArcGIS Pro exactly (see README, Validation).
+    BINARY_HELP = (
+        'Gi* uses binary weights only: neighbours count equally (Getis and Ord 1992). '
+        'Continuous weights are not supported in Gi* (see help).'
+    )
+    ROW_STANDARDIZE_HELP = (
+        'No effect on Gi*: its z-score does not change when the weights of a feature are '
+        'rescaled, so the option is ignored (as in ArcGIS Pro). Kept so that existing '
+        'models keep working.'
+    )
+    CONTINUOUS_WEIGHTS_ERROR = (
+        "Gi* supports binary weights only. With continuous (distance-decay) weights the "
+        "feature's own weight (1) outweighs its neighbours' weights (1/distance), so Gi* "
+        "no longer reflects the neighbourhood. Check 'Binary weights', or use Local "
+        "Moran's I for distance-decay weights."
+    )
+    ROW_STANDARDIZE_IGNORED_WARNING = (
+        "Row standardization has no effect on Gi* and was ignored "
+        "(the Gi* z-score does not change when a feature's weights are rescaled)."
+    )
 
     def name(self):
         return 'getisordgistar'
@@ -54,12 +78,16 @@ class GetisOrdGiStar(LisaAlgorithm):
             'spatial autocorrelation within the Min / Max / Step range.<br>'
             '<i>Minimum / Maximum / Step</i> — Search bounds for automatic threshold optimisation.<br>'
             '<i>K neighbors</i> — Number of nearest neighbours (KNN only).<br>'
-            '<i>Binary weights</i> — Checked: neighbours count equally. Unchecked: weight decreases with distance (Distance Band only; requires Row standardization).<br>'
+            '<i>Binary weights</i> — Gi* uses binary weights only: neighbours count equally '
+            '(Getis &amp; Ord 1992). Continuous weights are not supported in Gi*.<br>'
             '<i>Distance metric</i> — Formula used to measure distances between features.<br>'
-            '<i>Row standardization</i> — Normalises each row so weights sum to 1. '
-            'Useful when features have unequal numbers of neighbours.<br>'
+            '<i>Row standardization</i> — No effect on Gi*: its z-score does not change when '
+            'the weights of a feature are rescaled, so the option is ignored (as in ArcGIS Pro).<br>'
             '<i>Random permutations</i> — Monte Carlo simulations to compute the p-value. '
             'Default 999 (GeoDa / PySAL standard). 0 = analytical approximation (faster but less robust).<br>'
+            '<i>Random Seed</i> — seed for the permutation generator. '
+            'Default 123456789, the same as GeoDa; the random generators differ, so '
+            'p-values agree with GeoDa statistically, not digit for digit.<br>'
             '<i>Two-tailed p-value</i> — Compatibility with plugin v1 output. '
             'Not recommended; one-tailed is the standard for Gi*.</p>'
             '<p><b>Output fields</b><br>'
@@ -96,7 +124,7 @@ class GetisOrdGiStar(LisaAlgorithm):
             'GeoDa and PySAL conventions (Anselin 1995; Ord &amp; Getis 1995). '
             '0 = analytical approximation (faster but less robust).',
             'Compatibility with plugin v1 output. Not recommended; one-tailed is the standard for Gi*.',
-            with_seed=False,
+            with_seed=True,
         )
         self._add_output_parameter('Gi* output')
 
@@ -107,18 +135,19 @@ class GetisOrdGiStar(LisaAlgorithm):
             "Analysis field has zero variance. Gi* requires variation in the values.",
         )
 
-        np.random.seed(12345)
+        np.random.seed(self.parameterAsInt(parameters, self.SEED, context))
         # n_jobs=1: joblib cannot safely start worker processes inside QGIS.
         statistics = data.statistic(data.values[0], data.w, star=True,
                                     transform=data.transform,
-                                    permutations=data.permutations, n_jobs=1)
+                                    permutations=data.permutations,
+                                    keep_simulations=True, n_jobs=1)
         feedback.setProgress(75)
 
         z = statistics.Zs
         if data.permutations > 0:
-            # esda folds p_sim towards the observed tail; min() caps it at
-            # 0.5, which only matters for an even number of permutations.
-            p = np.minimum(statistics.p_sim, 1.0 - statistics.p_sim)
+            p = directed_pseudo_p(statistics.Gs, statistics.rGs, np.float32)
+            # min() caps p at 0.5, which only matters for an even number of permutations.
+            p = np.minimum(p, 1.0 - p)
         else:
             from scipy.stats import norm
             p = norm.sf(np.abs(z))  # 1 - Phi(|Z|)

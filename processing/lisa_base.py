@@ -29,6 +29,7 @@ from qgis.PyQt.QtCore import QVariant
 
 from .utils import (
     min_threshold_from_coords, dependency_error_message, StylePostProcessor, fdr_bh,
+    directed_pseudo_p,
     to_float, disable_broken_numba, NUMBA_DISABLED_WARNING, CONTINUOUS_WEIGHTS_ERROR,
 )
 
@@ -61,9 +62,16 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
         'Manhattan — p=1',
     ]
 
-    # QML file names, set by each subclass.
+    # Set by each subclass.
     STYLE_POINT = None
     STYLE_POLYGON = None
+    ROW_STANDARDIZE_DEFAULT = False
+    BINARY_HELP = None
+    ROW_STANDARDIZE_HELP = None
+    # Gi* only: continuous weights are refused and row standardization is
+    # ignored (see alg_gi_star.py).
+    CONTINUOUS_WEIGHTS_ERROR = None
+    ROW_STANDARDIZE_IGNORED_WARNING = None
 
     def group(self):
         return 'LISA'
@@ -158,7 +166,7 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
             'Binary weights (0/1) — unchecked = continuous (distance-decay)',
             defaultValue=True,
         )
-        param.setHelp('Checked: neighbours count equally. Unchecked: weight decreases with distance (Distance Band only; requires Row standardization).')
+        param.setHelp(self.BINARY_HELP)
         self.addParameter(param)
 
         param = QgsProcessingParameterEnum(
@@ -171,9 +179,9 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
 
         param = QgsProcessingParameterBoolean(
             self.ROW_STANDARDIZE, 'Row standardization',
-            defaultValue=False,
+            defaultValue=self.ROW_STANDARDIZE_DEFAULT,
         )
-        param.setHelp('Normalises each row so weights sum to 1. Useful when features have unequal numbers of neighbours.')
+        param.setHelp(self.ROW_STANDARDIZE_HELP)
         self.addParameter(param)
 
     def _add_inference_parameters(self, permutations_label, permutations_min,
@@ -203,7 +211,9 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
             )
             param.setHelp(
                 'Seed for the random number generator used in Monte Carlo permutations. '
-                'Ensures reproducibility of p-values. The default 123456789 matches GeoDa.'
+                'Ensures reproducibility of p-values. The default 123456789 is also GeoDa\'s default, '
+                'but the random generators differ, so p-values agree with GeoDa statistically, '
+                'not digit for digit.'
             )
             self.addParameter(param)
 
@@ -247,8 +257,15 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
         if numba_disabled:
             feedback.pushWarning(NUMBA_DISABLED_WARNING)
 
-        if weights_type == 0 and not binary and not row_std:
-            raise QgsProcessingException(CONTINUOUS_WEIGHTS_ERROR)
+        if weights_type == 0 and not binary:
+            if self.CONTINUOUS_WEIGHTS_ERROR:
+                raise QgsProcessingException(self.CONTINUOUS_WEIGHTS_ERROR)
+            if not row_std:
+                raise QgsProcessingException(CONTINUOUS_WEIGHTS_ERROR)
+
+        if row_std and self.ROW_STANDARDIZE_IGNORED_WARNING:
+            feedback.pushWarning(self.ROW_STANDARDIZE_IGNORED_WARNING)
+            row_std = False
 
         geom_type = source.geometryType()
 
@@ -465,6 +482,17 @@ class MoranAlgorithm(LisaAlgorithm):
     ZERO_VARIANCE_MESSAGE = None
     LABEL = None
 
+    ROW_STANDARDIZE_DEFAULT = True
+    BINARY_HELP = (
+        'Checked: neighbours count equally. Unchecked: weight decreases with distance '
+        '(Distance Band only; requires Row standardization).'
+    )
+    ROW_STANDARDIZE_HELP = (
+        'Normalises each row so weights sum to 1. On by default, as in GeoDa and ArcGIS Pro. '
+        'It changes the scale of LISA_I and SP_LAG (SP_LAG becomes the average of the '
+        'neighbours), not the p-values or clusters.'
+    )
+
     # GeoDa cluster codes from PySAL quadrants (1=HH, 2=LH, 3=LL, 4=HL).
     GEODA_CLUSTER = {1: 1, 2: 3, 3: 2, 4: 4}
 
@@ -489,12 +517,13 @@ class MoranAlgorithm(LisaAlgorithm):
         # n_jobs=1: joblib cannot safely start worker processes inside QGIS.
         statistics = data.statistic(*data.values, data.w,
                                     transformation=data.transform,
-                                    permutations=data.permutations, n_jobs=1)
+                                    permutations=data.permutations,
+                                    keep_simulations=True, n_jobs=1)
         feedback.setProgress(75)
 
-        # esda folds p_sim towards the observed tail; min() caps it at 0.5,
-        # which only matters for an even number of permutations.
-        p = np.minimum(statistics.p_sim, 1.0 - statistics.p_sim)
+        p = directed_pseudo_p(statistics.Is, statistics.rlisas, np.float64)
+        # min() caps p at 0.5, which only matters for an even number of permutations.
+        p = np.minimum(p, 1.0 - p)
         if data.two_tailed:
             p = np.minimum(p * 2.0, 1.0)
 

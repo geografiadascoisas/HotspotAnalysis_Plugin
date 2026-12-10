@@ -17,6 +17,18 @@ homepage=https://github.com/geografiadascoisas/HotSpotAnalysis_Plugin
 
 changelog=
     4.1.0
+        - Changed: row standardization is now ON by default for Local Moran's I and
+          Bivariate Local Moran's I, as in GeoDa and ArcGIS Pro. LISA_I and SP_LAG
+          now equal GeoDa's values; p-values and clusters are unchanged apart from
+          rare rounding ties. Uncheck
+          it to reproduce v4.0.x LISA_I values
+        - Changed: Gi* uses binary weights only and ignores row standardization
+          (with a warning). Its z-score now reproduces ArcGIS Pro exactly; up to
+          v4.0.x, row standardization changed the Gi* z-score by up to 2.4 units.
+          Continuous weights are refused in Gi* (they reduce it to the feature's
+          own value)
+        - Permutation p-values are computed by the plugin (same values as esda's
+          current default), so a future change of esda's default will not change them
         - Fixed: QGIS 4.4 ships NumPy 2.5, which the installed numba does not support,
           so libpysal failed to import and no algorithm could run. When numba is
           present but broken, libpysal/esda now use their pure-Python fallback
@@ -32,8 +44,8 @@ changelog=
         - New output fields for both Moran algorithms: LISA_I (raw local I, as GeoDa
           "LISA I"), SP_LAG (spatial lag) and CLUSTER (GeoDa-aligned cluster code:
           0 = not significant, 1 = HH, 2 = LL, 3 = LH, 4 = HL)
-        - New Random Seed parameter for both Moran algorithms (default 123456789,
-          as in GeoDa)
+        - New Random Seed parameter for all three algorithms (default 123456789,
+          as in GeoDa; Gi* used a fixed seed of 12345 before)
 
     4.0.0
         - Complete migration to QGIS Processing framework (QgsProcessingAlgorithm)
