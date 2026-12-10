@@ -77,10 +77,15 @@ class StylePostProcessor(QgsProcessingLayerPostProcessorInterface):
         return StylePostProcessor._instance
 
 
-def min_threshold_from_coords(coords):
+def min_threshold_from_coords(coords, p=2):
     """
     Largest nearest-neighbour distance among the points: the smallest
-    threshold that gives every point at least one neighbour.
+    threshold that gives every point at least one neighbour. p is the
+    Minkowski metric of the weights (2 = Euclidean, 1 = Manhattan).
+
+    Enlarged by a relative 1e-9: libpysal recomputes the distances with a
+    different rounding, and the exact value can leave the farthest feature
+    without neighbours.
     """
     arr = np.asarray(coords, dtype=float)
     n = len(arr)
@@ -90,8 +95,8 @@ def min_threshold_from_coords(coords):
     try:
         from scipy.spatial import cKDTree
         tree = cKDTree(arr)
-        dists, _ = tree.query(arr, k=2)
-        return float(np.nanmax(dists[:, 1]))
+        dists, _ = tree.query(arr, k=2, p=p)
+        return float(np.nanmax(dists[:, 1])) * (1.0 + 1e-9)
     except ImportError:
         mx = 0.0
         for i in range(n):
@@ -99,12 +104,22 @@ def min_threshold_from_coords(coords):
             for j in range(n):
                 if i == j:
                     continue
-                d = float(np.sqrt(np.sum((arr[i] - arr[j]) ** 2)))
+                d = float(np.sum(np.abs(arr[i] - arr[j]) ** p) ** (1.0 / p))
                 if mind is None or d < mind:
                     mind = d
             if mind is not None and mind > mx:
                 mx = mind
-        return mx
+        return mx * (1.0 + 1e-9)
+
+
+def add_parameter_flag(param, name):
+    """Add the 'Hidden' or 'Advanced' flag to a Processing parameter."""
+    from qgis.core import Qgis, QgsProcessingParameterDefinition
+    if hasattr(Qgis, 'ProcessingParameterFlag'):          # QGIS >= 3.36
+        flag = getattr(Qgis.ProcessingParameterFlag, name)
+    else:
+        flag = getattr(QgsProcessingParameterDefinition, 'Flag' + name)
+    param.setFlags(param.flags() | flag)
 
 
 def directed_pseudo_p(observed, simulations, dtype):

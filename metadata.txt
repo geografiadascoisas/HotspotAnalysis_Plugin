@@ -27,6 +27,18 @@ changelog=
           v4.0.x, row standardization changed the Gi* z-score by up to 2.4 units.
           Continuous weights are refused in Gi* (they reduce it to the feature's
           own value)
+        - Interface: only essential parameters are shown; Distance metric, threshold
+          optimisation, Two-tailed p-value and Random Seed moved to Advanced
+          Parameters. Gi* no longer shows Binary weights and Row standardization
+          (still accepted by existing models and scripts)
+        - Fixed: the automatic distance threshold was always Euclidean, even with
+          Manhattan selected, leaving features without neighbours; and a rounding
+          difference could leave the farthest feature without neighbours or drop
+          equidistant neighbours (regular grids). Results with an automatic
+          threshold can change slightly
+        - Threshold optimisation warns when the chosen distance shows no
+          significant autocorrelation, and options that do not apply to KNN or
+          Queen weights now produce a warning instead of being silently ignored
         - Permutation p-values are computed by the plugin (same values as esda's
           current default), so a future change of esda's default will not change them
         - Fixed: QGIS 4.4 ships NumPy 2.5, which the installed numba does not support,

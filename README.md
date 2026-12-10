@@ -52,7 +52,8 @@ The output layer includes:
 - **Gi\* reproduces ArcGIS Pro exactly**: Gi\* now uses binary weights only and ignores row standardization (see *Binary weights* and *Validation*).
 - **Row standardization is on by default for both Moran algorithms**, as in GeoDa and ArcGIS Pro. `LISA_I` and `SP_LAG` then equal GeoDa's values.
 - **New Moran output fields** `LISA_I`, `SP_LAG`, `CLUSTER`, and a **Random Seed** parameter in all three algorithms.
-- **Fixes**: QGIS 4.4 (NumPy 2.5 / numba), NULL values on QGIS 3.x, Moran with 0 permutations.
+- **Simpler dialogs**: essential parameters first; distance metric, threshold optimisation, two-tailed p-value and seed under *Advanced Parameters*.
+- **Fixes**: QGIS 4.4 (NumPy 2.5 / numba), NULL values on QGIS 3.x, Moran with 0 permutations, automatic distance threshold (metric and rounding).
 - Permutation p-values are computed by the plugin, so a future change of the esda default (to two-sided) will not change them.
 
 ---
@@ -345,6 +346,8 @@ The Bivariate Local Moran does **not** measure whether X and Y co-occur at the s
 
 ## Parameters
 
+Since v4.1.0 the algorithm dialogs show only the essential parameters. *Distance metric*, *Optimize threshold automatically* (with its Minimum / Maximum / Step), *Two-tailed p-value* and *Random Seed* are in the collapsible **Advanced Parameters** group. In Gi\*, *Binary weights* and *Row standardization* are no longer shown (see below); they are still accepted by existing models and scripts.
+
 ### Spatial weights type
 
 | Option | When to use |
@@ -357,11 +360,15 @@ Queen's Contiguity is available for polygon layers only; selecting it with a poi
 
 ### Distance threshold (Distance Band)
 
-The minimum distance that ensures every point has at least one neighbour. If left blank, the plugin computes this automatically as the maximum nearest-neighbour distance across all points (Ord & Getis 1995, recommended practice).
+The minimum distance that ensures every point has at least one neighbour. If left blank, the plugin computes this automatically as the maximum nearest-neighbour distance across all points (Ord & Getis 1995, recommended practice), measured with the selected *Distance metric*.
 
-### Optimize threshold automatically
+Fixed in v4.1.0: up to v4.0.x this automatic distance was always Euclidean (with Manhattan selected, 16 of the 4000 demo points had no neighbour), and a rounding difference between the plugin and libpysal could leave the farthest feature without neighbours, or drop some of several equidistant neighbours (on the regular demo polygon grid, cells had 1 to 4 neighbours instead of 4).
 
-Tests all thresholds between *Minimum distance* and *Maximum distance* at the given *Step* and selects the one that maximises the global Moran's I z-score. Computationally intensive for large datasets.
+### Optimize threshold automatically (advanced)
+
+Distance Band only. Tests all thresholds between *Minimum distance* and *Maximum distance* at the given *Step* and selects the one that maximises the global Moran's I z-score. Computationally intensive for large datasets.
+
+The maximum is taken even when no distance in the range shows significant autocorrelation; the chosen distance is then arbitrary. Since v4.1.0 a warning is written to the log when the chosen z-score is below 1.96 (p > 0.05). ArcGIS Pro's *Incremental Spatial Autocorrelation* instead reports the first significant peak; prefer an explicit, theory-based distance when possible.
 
 ### Binary weights (0/1)
 

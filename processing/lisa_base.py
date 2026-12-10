@@ -29,7 +29,7 @@ from qgis.PyQt.QtCore import QVariant
 
 from .utils import (
     min_threshold_from_coords, dependency_error_message, StylePostProcessor, fdr_bh,
-    directed_pseudo_p,
+    directed_pseudo_p, add_parameter_flag,
     to_float, disable_broken_numba, NUMBA_DISABLED_WARNING, CONTINUOUS_WEIGHTS_ERROR,
 )
 
@@ -72,6 +72,8 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
     # ignored (see alg_gi_star.py).
     CONTINUOUS_WEIGHTS_ERROR = None
     ROW_STANDARDIZE_IGNORED_WARNING = None
+    # Parameters kept for existing models and scripts but not shown.
+    HIDDEN_PARAMETERS = ()
 
     def group(self):
         return 'LISA'
@@ -119,14 +121,15 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
             type=QgsProcessingParameterNumber.Double,
             optional=True, minValue=0.0,
         )
-        param.setHelp('Maximum distance to consider a feature a neighbour (Distance Band). Leave empty to use the optimised value.')
+        param.setHelp('Maximum distance to consider a feature a neighbour (Distance Band). Leave empty to use the smallest distance that gives every feature at least one neighbour.')
         self.addParameter(param)
 
         param = QgsProcessingParameterBoolean(
             self.OPTIMIZE, 'Optimize threshold automatically',
             defaultValue=False,
         )
-        param.setHelp('Finds the distance that maximises spatial autocorrelation within the Min / Max / Step range.')
+        param.setHelp('Distance Band only. Finds the distance that maximises the global Moran\'s I z-score within the Min / Max / Step range; a warning is shown if that z-score is not significant.')
+        add_parameter_flag(param, 'Advanced')
         self.addParameter(param)
 
         param = QgsProcessingParameterNumber(
@@ -135,6 +138,7 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
             optional=True, minValue=0.0,
         )
         param.setHelp('Lower bound for automatic threshold optimisation.')
+        add_parameter_flag(param, 'Advanced')
         self.addParameter(param)
 
         param = QgsProcessingParameterNumber(
@@ -143,6 +147,7 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
             optional=True, minValue=0.0,
         )
         param.setHelp('Upper bound for automatic threshold optimisation.')
+        add_parameter_flag(param, 'Advanced')
         self.addParameter(param)
 
         param = QgsProcessingParameterNumber(
@@ -151,6 +156,7 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
             optional=True, minValue=1.0,
         )
         param.setHelp('Increment step for automatic threshold optimisation.')
+        add_parameter_flag(param, 'Advanced')
         self.addParameter(param)
 
         param = QgsProcessingParameterNumber(
@@ -167,6 +173,8 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
             defaultValue=True,
         )
         param.setHelp(self.BINARY_HELP)
+        if self.BINARY_WEIGHTS in self.HIDDEN_PARAMETERS:
+            add_parameter_flag(param, 'Hidden')
         self.addParameter(param)
 
         param = QgsProcessingParameterEnum(
@@ -175,6 +183,7 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
             defaultValue=0,
         )
         param.setHelp('Formula used to measure distances between features.')
+        add_parameter_flag(param, 'Advanced')
         self.addParameter(param)
 
         param = QgsProcessingParameterBoolean(
@@ -182,6 +191,8 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
             defaultValue=self.ROW_STANDARDIZE_DEFAULT,
         )
         param.setHelp(self.ROW_STANDARDIZE_HELP)
+        if self.ROW_STANDARDIZE in self.HIDDEN_PARAMETERS:
+            add_parameter_flag(param, 'Hidden')
         self.addParameter(param)
 
     def _add_inference_parameters(self, permutations_label, permutations_min,
@@ -201,6 +212,7 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
             defaultValue=False,
         )
         param.setHelp(two_tailed_help)
+        add_parameter_flag(param, 'Advanced')
         self.addParameter(param)
 
         if with_seed:
@@ -215,6 +227,7 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
                 'but the random generators differ, so p-values agree with GeoDa statistically, '
                 'not digit for digit.'
             )
+            add_parameter_flag(param, 'Advanced')
             self.addParameter(param)
 
     def _add_output_parameter(self, description):
@@ -266,6 +279,18 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
         if row_std and self.ROW_STANDARDIZE_IGNORED_WARNING:
             feedback.pushWarning(self.ROW_STANDARDIZE_IGNORED_WARNING)
             row_std = False
+
+        if weights_type in (1, 2):
+            if self.parameterAsBoolean(parameters, self.OPTIMIZE, context):
+                feedback.pushWarning(
+                    "'Optimize threshold automatically' applies to Distance Band "
+                    "only and was ignored."
+                )
+            if not binary:
+                feedback.pushWarning(
+                    "'Binary weights' applies to Distance Band only and was ignored: "
+                    "KNN and Queen Contiguity weights are always binary."
+                )
 
         geom_type = source.geometryType()
 
@@ -385,7 +410,7 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
         if not self.parameterAsBoolean(parameters, self.OPTIMIZE, context):
             threshold = self.parameterAsDouble(parameters, self.THRESHOLD, context)
             if not threshold:
-                threshold = min_threshold_from_coords(coords)
+                threshold = min_threshold_from_coords(coords, p_metric)
                 feedback.pushInfo(
                     f'No threshold provided — using minimum spanning distance: '
                     f'{threshold:.4f}'
@@ -396,7 +421,7 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
         max_t  = self.parameterAsDouble(parameters, self.MAX_T, context)
         step_t = self.parameterAsDouble(parameters, self.STEP_T, context)
         if step_t <= 0 and max_t <= 0:
-            d_min = min_threshold_from_coords(coords)
+            d_min = min_threshold_from_coords(coords, p_metric)
             if d_min == 0:
                 raise QgsProcessingException(
                     "Cannot auto-derive distance range: all points appear "
@@ -423,6 +448,14 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
             if z > best_z:
                 best_t, best_z = t, z
         feedback.pushInfo(f'Optimal threshold: {best_t:.4f}')
+        if best_z < 1.96:
+            feedback.pushWarning(
+                f"At the chosen distance the global Moran's I z-score is only "
+                f"{best_z:.2f} (below 1.96, p > 0.05): no significant spatial "
+                f"autocorrelation was found in the search range, so the chosen "
+                f"distance is arbitrary. Consider setting the distance threshold "
+                f"explicitly."
+            )
         return best_t
 
     @staticmethod

@@ -49,6 +49,7 @@ class GetisOrdGiStar(LisaAlgorithm):
         "no longer reflects the neighbourhood. Check 'Binary weights', or use Local "
         "Moran's I for distance-decay weights."
     )
+    HIDDEN_PARAMETERS = (LisaAlgorithm.BINARY_WEIGHTS, LisaAlgorithm.ROW_STANDARDIZE)
     ROW_STANDARDIZE_IGNORED_WARNING = (
         "Row standardization has no effect on Gi* and was ignored "
         "(the Gi* z-score does not change when a feature's weights are rescaled)."
@@ -73,22 +74,23 @@ class GetisOrdGiStar(LisaAlgorithm):
             '&nbsp;&nbsp;· KNN — a fixed number of nearest neighbours<br>'
             '&nbsp;&nbsp;· Queen Contiguity — features sharing a border or vertex (polygons only)<br>'
             '<i>Distance threshold</i> — Maximum distance to consider a feature a neighbour '
-            '(Distance Band). Leave empty to use the optimised value.<br>'
-            '<i>Optimize threshold automatically</i> — Finds the distance that maximises '
-            'spatial autocorrelation within the Min / Max / Step range.<br>'
+            '(Distance Band). Leave empty to use the smallest distance that gives every '
+            'feature at least one neighbour.<br>'
+            '<i>Optimize threshold automatically</i> (advanced, Distance Band only) — Finds the '
+            'distance that maximises the global Moran\'s I z-score within the Min / Max / Step '
+            'range; a warning is shown if that z-score is not significant.<br>'
             '<i>Minimum / Maximum / Step</i> — Search bounds for automatic threshold optimisation.<br>'
             '<i>K neighbors</i> — Number of nearest neighbours (KNN only).<br>'
-            '<i>Binary weights</i> — Gi* uses binary weights only: neighbours count equally '
-            '(Getis &amp; Ord 1992). Continuous weights are not supported in Gi*.<br>'
-            '<i>Distance metric</i> — Formula used to measure distances between features.<br>'
-            '<i>Row standardization</i> — No effect on Gi*: its z-score does not change when '
-            'the weights of a feature are rescaled, so the option is ignored (as in ArcGIS Pro).<br>'
+            '<i>Distance metric</i> (advanced) — Formula used to measure distances between features.<br>'
+            '<i>Binary weights and row standardization</i> are not offered: Gi* always uses '
+            'binary weights (Getis &amp; Ord 1992), and row standardization has no effect on its '
+            'z-score (as in ArcGIS Pro).<br>'
             '<i>Random permutations</i> — Monte Carlo simulations to compute the p-value. '
             'Default 999 (GeoDa / PySAL standard). 0 = analytical approximation (faster but less robust).<br>'
-            '<i>Random Seed</i> — seed for the permutation generator. '
+            '<i>Random Seed</i> (advanced) — seed for the permutation generator. '
             'Default 123456789, the same as GeoDa; the random generators differ, so '
             'p-values agree with GeoDa statistically, not digit for digit.<br>'
-            '<i>Two-tailed p-value</i> — Compatibility with plugin v1 output. '
+            '<i>Two-tailed p-value</i> (advanced) — Compatibility with plugin v1 output. '
             'Not recommended; one-tailed is the standard for Gi*.</p>'
             '<p><b>Output fields</b><br>'
             '<i>Z_score</i> — standardised Gi* value<br>'
