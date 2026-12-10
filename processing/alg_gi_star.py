@@ -22,7 +22,7 @@ from .utils import fdr_bh, directed_pseudo_p
 class GetisOrdGiStar(LisaAlgorithm):
     """
     Getis-Ord Gi* (star=True: the focal feature is included in its own sum,
-    as in GeoDa and ArcGIS). p-values are one-tailed.
+    as in Ord & Getis 1995). p-values are one-tailed.
     """
 
     FIELD = 'FIELD'
@@ -33,14 +33,14 @@ class GetisOrdGiStar(LisaAlgorithm):
     # esda's analytical Gi* variance is only valid for binary weights, and
     # the Ord & Getis (1995) z-score is unchanged by rescaling a feature's
     # weights. Hence binary weights only, and row standardization ignored,
-    # which reproduces ArcGIS Pro exactly (see README, Validation).
+    # (see README, Validation).
     BINARY_HELP = (
         'Gi* uses binary weights only: neighbours count equally (Getis and Ord 1992). '
         'Continuous weights are not supported in Gi* (see help).'
     )
     ROW_STANDARDIZE_HELP = (
         'No effect on Gi*: its z-score does not change when the weights of a feature are '
-        'rescaled, so the option is ignored (as in ArcGIS Pro). Kept so that existing '
+        'rescaled, so the option is ignored. Kept so that existing '
         'models keep working.'
     )
     CONTINUOUS_WEIGHTS_ERROR = (
@@ -84,12 +84,11 @@ class GetisOrdGiStar(LisaAlgorithm):
             '<i>Distance metric</i> (advanced) — Formula used to measure distances between features.<br>'
             '<i>Binary weights and row standardization</i> are not offered: Gi* always uses '
             'binary weights (Getis &amp; Ord 1992), and row standardization has no effect on its '
-            'z-score (as in ArcGIS Pro).<br>'
+            'z-score.<br>'
             '<i>Random permutations</i> — Monte Carlo simulations to compute the p-value. '
-            'Default 999 (GeoDa / PySAL standard). 0 = analytical approximation (faster but less robust).<br>'
+            'Default 999. 0 = analytical approximation (faster but less robust).<br>'
             '<i>Random Seed</i> (advanced) — seed for the permutation generator. '
-            'Default 123456789, the same as GeoDa; the random generators differ, so '
-            'p-values agree with GeoDa statistically, not digit for digit.<br>'
+            'Default 123456789. The same seed gives the same p-values.<br>'
             '<i>Two-tailed p-value</i> (advanced) — Compatibility with plugin v1 output. '
             'Not recommended; one-tailed is the standard for Gi*.</p>'
             '<p><b>Output fields</b><br>'
@@ -100,7 +99,7 @@ class GetisOrdGiStar(LisaAlgorithm):
             '<p><b>NULL / NaN values</b><br>'
             'Features with NULL or NaN in the analysis field are automatically excluded from '
             'computation (their output fields will be NaN). A warning is shown in the log. '
-            'This follows the GeoDa convention (Caldas de Castro &amp; Singer 2006).</p>'
+            '(Caldas de Castro &amp; Singer 2006).</p>'
             '<p><b>References</b><br>'
             'Getis &amp; Ord (1992) Geographical Analysis 24(3).<br>'
             'Ord &amp; Getis (1995) Geographical Analysis 27(4).<br>'
@@ -122,8 +121,8 @@ class GetisOrdGiStar(LisaAlgorithm):
         self._add_weights_parameters()
         self._add_inference_parameters(
             'Random permutations (0 = normal approximation)', 0,
-            'Monte Carlo simulations to compute the p-value. Default 999, following '
-            'GeoDa and PySAL conventions (Anselin 1995; Ord &amp; Getis 1995). '
+            'Monte Carlo simulations to compute the p-value. Default 999 '
+            '(Anselin 1995; Ord &amp; Getis 1995). '
             '0 = analytical approximation (faster but less robust).',
             'Compatibility with plugin v1 output. Not recommended; one-tailed is the standard for Gi*.',
             with_seed=True,

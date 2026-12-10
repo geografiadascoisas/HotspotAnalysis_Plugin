@@ -18,12 +18,11 @@ homepage=https://github.com/geografiadascoisas/HotSpotAnalysis_Plugin
 changelog=
     4.1.0
         - Changed: row standardization is now ON by default for Local Moran's I and
-          Bivariate Local Moran's I, as in GeoDa and ArcGIS Pro. LISA_I and SP_LAG
-          now equal GeoDa's values; p-values and clusters are unchanged apart from
-          rare rounding ties. Uncheck
-          it to reproduce v4.0.x LISA_I values
+          Bivariate Local Moran's I, as in GeoDa. LISA_I and SP_LAG now equal
+          GeoDa's values; p-values and clusters are unchanged apart from rare
+          rounding ties. Uncheck it to reproduce v4.0.x LISA_I values
         - Changed: Gi* uses binary weights only and ignores row standardization
-          (with a warning). Its z-score now reproduces ArcGIS Pro exactly; up to
+          (with a warning). Its z-score now follows Ord & Getis (1995) exactly; up to
           v4.0.x, row standardization changed the Gi* z-score by up to 2.4 units.
           Continuous weights are refused in Gi* (they reduce it to the feature's
           own value)
@@ -84,7 +83,7 @@ changelog=
           aligned with GeoDa and Anselin (1995); thresholds 0.005 / 0.025 / 0.050
         - QML styles: RdYlBu ColorBrewer palette for Gi*; GeoDa LISA convention for Moran
         - Full scientific documentation in README.md including methodology audit comparing
-          v1, GeoDa, ArcGIS, and original literature with full references
+          v1, GeoDa, a commercial GIS and the original literature with full references
         - Removed legacy build tools: Makefile, pb_tool.cfg, plugin_upload.py,
           i18n/, help/, scripts/
 

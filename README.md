@@ -49,8 +49,8 @@ The output layer includes:
 
 ## NEW in Version 4.1
 
-- **Gi\* reproduces ArcGIS Pro exactly**: Gi\* now uses binary weights only and ignores row standardization (see *Binary weights* and *Validation*).
-- **Row standardization is on by default for both Moran algorithms**, as in GeoDa and ArcGIS Pro. `LISA_I` and `SP_LAG` then equal GeoDa's values.
+- **Gi\* follows Ord & Getis (1995) exactly**: Gi\* now uses binary weights only and ignores row standardization (see *Binary weights* and *Validation*).
+- **Row standardization is on by default for both Moran algorithms**, as in GeoDa. `LISA_I` and `SP_LAG` then equal GeoDa's values.
 - **New Moran output fields** `LISA_I`, `SP_LAG`, `CLUSTER`, and a **Random Seed** parameter in all three algorithms.
 - **Simpler dialogs**: essential parameters first; distance metric, threshold optimisation, two-tailed p-value and seed under *Advanced Parameters*.
 - **Fixes**: QGIS 4.4 (NumPy 2.5 / numba), NULL values on QGIS 3.x, Moran with 0 permutations, automatic distance threshold (metric and rounding).
@@ -299,7 +299,7 @@ Gi* = ────────────────────────�
 
 where `w*_ij` are the spatial weights **including the diagonal** (location i is its own neighbour), `x̄` is the global mean, `s` is the global standard deviation and `n` is the number of observations.
 
-**Gi vs Gi\*:** The non-starred Gi excludes location i from its own weighted sum (zero diagonal). The Gi\* includes it (`star=True`). This plugin always computes **Gi\***, which is the form implemented in GeoDa and ArcGIS and the form most commonly reported in the literature.
+**Gi vs Gi\*:** The non-starred Gi excludes location i from its own weighted sum (zero diagonal). The Gi\* includes it (`star=True`). This plugin always computes **Gi\***, which is the form implemented in GeoDa and in commercial GIS, and the form most commonly reported in the literature.
 
 ---
 
@@ -368,7 +368,7 @@ Fixed in v4.1.0: up to v4.0.x this automatic distance was always Euclidean (with
 
 Distance Band only. Tests all thresholds between *Minimum distance* and *Maximum distance* at the given *Step* and selects the one that maximises the global Moran's I z-score. Computationally intensive for large datasets.
 
-The maximum is taken even when no distance in the range shows significant autocorrelation; the chosen distance is then arbitrary. Since v4.1.0 a warning is written to the log when the chosen z-score is below 1.96 (p > 0.05). ArcGIS Pro's *Incremental Spatial Autocorrelation* instead reports the first significant peak; prefer an explicit, theory-based distance when possible.
+The maximum is taken even when no distance in the range shows significant autocorrelation; the chosen distance is then arbitrary. Since v4.1.0 a warning is written to the log when the chosen z-score is below 1.96 (p > 0.05). Some commercial GIS tools for incremental spatial autocorrelation instead report the first significant peak; prefer an explicit, theory-based distance when possible.
 
 ### Binary weights (0/1)
 
@@ -379,7 +379,7 @@ The maximum is taken even when no distance in the range shows significant autoco
 
 **Local Moran's I (univariate and bivariate):** both options are valid; the choice should reflect the research hypothesis. Continuous weights require Row standardization: without it, `esda` applies its binary transform (`'B'`), which converts every non-zero weight to 1 and silently discards the distance decay. Since v4.1.0 this combination stops with an explanatory error.
 
-**Getis-Ord Gi\*: binary weights only (since v4.1.0).** Gi\* adds the feature itself to its neighbourhood with weight 1. With continuous weights in map units (1/distance, e.g. 1/5000 m), the neighbours' weights are thousands of times smaller than the feature's own weight, and Gi\* reduces to the feature's own standardized value: on the demo data, the ArcGIS Pro Gi\* z-score with inverse-distance weights has correlation 1.0000 with the feature's own standardized value, against 0.31 with binary weights. There is no established convention for the self-weight with continuous weights, and esda's analytical Gi\* variance assumes binary weights. Gi\* therefore stops with an explanatory error when *Binary weights* is unchecked. Getis & Ord (1992) define Gi\*(d) with binary distance weights.
+**Getis-Ord Gi\*: binary weights only (since v4.1.0).** Gi\* adds the feature itself to its neighbourhood with weight 1. With continuous weights in map units (1/distance, e.g. 1/5000 m), the neighbours' weights are thousands of times smaller than the feature's own weight, and Gi\* reduces to the feature's own standardized value: on the demo data, the Gi\* z-score of a widely used commercial GIS with inverse-distance weights has correlation 1.0000 with the feature's own standardized value, against 0.31 with binary weights. There is no established convention for the self-weight with continuous weights, and esda's analytical Gi\* variance assumes binary weights. Gi\* therefore stops with an explanatory error when *Binary weights* is unchecked. Getis & Ord (1992) define Gi\*(d) with binary distance weights.
 
 ### Distance metric
 
@@ -392,8 +392,8 @@ The maximum is taken even when no distance in the range shows significant autoco
 
 Divides each weight by the row sum so all rows sum to 1.
 
-- **Local Moran's I (univariate and bivariate): on by default since v4.1.0**, as in GeoDa (always on for LISA) and ArcGIS Pro (default `ROW`). It changes the scale of `LISA_I` and `SP_LAG` (`SP_LAG` becomes the average of the neighbours); p-values and clusters are unchanged apart from rare rounding ties. Unchecked, `LISA_I` equals ArcGIS Pro with Standardization = `NONE`.
-- **Getis-Ord Gi\*: no effect, ignored** (a warning is written to the log). The Gi\* z-score of Ord & Getis (1995) does not change when all weights of a feature are multiplied by the same constant; ArcGIS Pro documents the same and gives identical results with `ROW` and `NONE`. Up to v4.0.x, checking it changed the Gi\* z-score by up to 2.4 units, because esda's analytical variance assumes binary weights. The parameter is kept so that existing models keep working.
+- **Local Moran's I (univariate and bivariate): on by default since v4.1.0**, as in GeoDa (always on for LISA) and the default of a widely used commercial GIS. It changes the scale of `LISA_I` and `SP_LAG` (`SP_LAG` becomes the average of the neighbours); p-values and clusters are unchanged apart from rare rounding ties. Unchecked, `LISA_I` is the unstandardized local Moran's I.
+- **Getis-Ord Gi\*: no effect, ignored** (a warning is written to the log). The Gi\* z-score of Ord & Getis (1995) does not change when all weights of a feature are multiplied by the same constant; commercial implementations of the same formula give identical results with and without standardization (see *Validation*). Up to v4.0.x, checking it changed the Gi\* z-score by up to 2.4 units, because esda's analytical variance assumes binary weights. The parameter is kept so that existing models keep working.
 
 ### Random permutations
 
@@ -483,15 +483,15 @@ The libpysal/esda library is maintained by the **PySAL developers network**, whi
 
 ---
 
-## Implementation Audit: v1, GeoDa, ArcGIS and the Literature
+## Implementation Audit: v1, GeoDa, a commercial GIS and the Literature
 
-This section documents a systematic comparison of implementation choices across four reference points: the original danioxoli plugin (v1/v3.x), GeoDa 1.22, ArcGIS Pro 3.x and the scientific literature (Anselin 1995; Ord & Getis 1995). The audit drove all corrections introduced in v4 and is provided here so that results can be independently reproduced and compared.
+This section documents a systematic comparison of implementation choices across four reference points: the original danioxoli plugin (v1/v3.x), GeoDa 1.22, a widely used commercial GIS and the scientific literature (Anselin 1995; Ord & Getis 1995). The audit drove all corrections introduced in v4 and is provided here so that results can be independently reproduced and compared.
 
 ---
 
 ### Full comparison table (Getis-Ord Gi*)
 
-| Aspect | Literature | danioxoli v1/v3.x | GeoDa 1.22 | ArcGIS Pro 3.x | **This plugin (v4)** |
+| Aspect | Literature | danioxoli v1/v3.x | GeoDa 1.22 | Commercial GIS | **This plugin (v4)** |
 |---|---|---|---|---|---|
 | Gi* variant (`star`) | `star=True` [1] | `star=False` ✗ | `star=True` ✓ | `star=True` ✓ | `star=True` ✓ |
 | p-value formula | `1 − Φ(\|Z\|)` [1][2] | `(1 − Φ(Z)) × 2` ✗ | `1 − Φ(\|Z\|)` ✓ | `2 × (1 − Φ(\|Z\|))` | `1 − Φ(\|Z\|)` ✓ |
@@ -513,7 +513,7 @@ The original plugin used `DistanceBand(coords, threshold=d, binary=False)`, appl
 
 ### Why p_value primary is scientifically mandatory for permutation tests
 
-Both ArcGIS (Z-score ranges) and v1 (Z-score × 2) imply classification by Z magnitude. Under the **normal approximation**, classifying by |Z| ≥ 1.96 and by analytic p ≤ 0.025 are mathematically equivalent, so the distinction appears cosmetic.
+Both the commercial GIS (Z-score ranges) and v1 (Z-score × 2) imply classification by Z magnitude. Under the **normal approximation**, classifying by |Z| ≥ 1.96 and by analytic p ≤ 0.025 are mathematically equivalent, so the distinction appears cosmetic.
 
 However, with **permutation-based p-values** the two diverge: a feature may have |Z| ≥ 1.96 under the analytic normal distribution but `p_sim > 0.025` under the empirical permutation distribution (or vice versa). In that case, using the Z magnitude classification ignores the permutation test result and produces misleading output.
 
@@ -531,15 +531,15 @@ Under `1 − Φ(|Z|)` (this plugin default and GeoDa convention):
 | |Z| ≥ 1.960 | p ≤ 0.025 | 95% | hotspot/coldspot 95% confidence |
 | |Z| ≥ 2.576 | p ≤ 0.005 | 99% | hotspot/coldspot 99% confidence |
 
-Under `2 × (1 − Φ(|Z|))` (ArcGIS two-tailed convention):
+Under `2 × (1 − Φ(|Z|))` (two-tailed convention of the commercial GIS):
 
-| |Z| threshold | two-tailed p threshold | ArcGIS label |
+| |Z| threshold | two-tailed p threshold | Commercial GIS label |
 |---|---|---|---|
 | |Z| ≥ 1.645 | p ≤ 0.100 | 90% confidence |
 | |Z| ≥ 1.960 | p ≤ 0.050 | 95% confidence |
 | |Z| ≥ 2.576 | p ≤ 0.010 | 99% confidence |
 
-The **Two-tailed p-value** option in v4 (`p × 2`) replicates the ArcGIS/v3.x behavior and shifts p_value thresholds accordingly.
+The **Two-tailed p-value** option in v4 (`p × 2`) replicates the two-tailed convention of the commercial GIS and of v3.x and shifts p_value thresholds accordingly.
 
 ---
 
@@ -551,7 +551,7 @@ The **Two-tailed p-value** option in v4 (`p × 2`) replicates the ArcGIS/v3.x be
 
 [3] GeoDa 1.22 documentation: https://geodacenter.github.io/workbook/6a_local_auto/lab6a.html - demonstrates p_value-primary classification with `1 − Φ(|Z|)`.
 
-[4] ArcGIS Pro 3.x documentation - *Hot Spot Analysis (Getis-Ord Gi*)* - uses two-tailed p and classifies by Z_score ranges. Numerically equivalent to one-tailed classification under the normal approximation but diverges for permutation p-values.
+[4] Documentation of the hot spot analysis (Getis-Ord Gi\*) tool of a widely used commercial GIS - uses two-tailed p and classifies by Z_score ranges. Numerically equivalent to one-tailed classification under the normal approximation but diverges for permutation p-values.
 
 [5] Oxoli, D., Prestifilippo, G., Bertocchi, D., Zurbaràn, M. (2017). *Enabling spatial autocorrelation mapping in QGIS: The Hotspot Analysis Plugin*. GEAM, 151(2), 45–50. - original publication of the danioxoli plugin (v1).
 
@@ -591,6 +591,8 @@ Not comparable by design:
 - The Moran `Z_score` is the permutation z (as in esda); ArcGIS Pro's `LMiZScore` uses analytical moments. They are highly correlated (r = 0.999) but not equal.
 - ArcGIS Pro's `SpatialLag` field (Cluster and Outlier Analysis) is a different quantity from `SP_LAG`.
 - GeoDa reports the raw G\* value, not a z-score.
+
+*ArcGIS and ArcGIS Pro are trademarks of Esri. They are named here only to describe the numerical comparison above. This plugin is not affiliated with, sponsored or endorsed by Esri. GeoDa is developed by the Center for Spatial Data Science, University of Chicago.*
 
 ---
 

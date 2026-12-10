@@ -217,15 +217,14 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
 
         if with_seed:
             param = QgsProcessingParameterNumber(
-                self.SEED, 'Random Seed (GeoDa default = 123456789)',
+                self.SEED, 'Random Seed',
                 type=QgsProcessingParameterNumber.Integer,
                 defaultValue=123456789,
             )
             param.setHelp(
                 'Seed for the random number generator used in Monte Carlo permutations. '
-                'Ensures reproducibility of p-values. The default 123456789 is also GeoDa\'s default, '
-                'but the random generators differ, so p-values agree with GeoDa statistically, '
-                'not digit for digit.'
+                'Ensures reproducibility of p-values: the same seed gives the same p-values. '
+                'Default 123456789.'
             )
             add_parameter_flag(param, 'Advanced')
             self.addParameter(param)
@@ -521,19 +520,19 @@ class MoranAlgorithm(LisaAlgorithm):
         '(Distance Band only; requires Row standardization).'
     )
     ROW_STANDARDIZE_HELP = (
-        'Normalises each row so weights sum to 1. On by default, as in GeoDa and ArcGIS Pro. '
+        'Normalises each row so weights sum to 1. On by default. '
         'It changes the scale of LISA_I and SP_LAG (SP_LAG becomes the average of the '
         'neighbours), not the p-values or clusters.'
     )
 
-    # GeoDa cluster codes from PySAL quadrants (1=HH, 2=LH, 3=LL, 4=HL).
+    # CLUSTER codes (1=HH, 2=LL, 3=LH, 4=HL) from PySAL quadrants (1=HH, 2=LH, 3=LL, 4=HL).
     GEODA_CLUSTER = {1: 1, 2: 3, 3: 2, 4: 4}
 
     def _add_moran_inference_parameters(self):
         self._add_inference_parameters(
             'Random permutations', 1,
-            'Monte Carlo simulations to compute the p-value. Default 999, following '
-            'GeoDa and PySAL conventions (Anselin 1995; Ord &amp; Getis 1995). At least '
+            'Monte Carlo simulations to compute the p-value. Default 999 '
+            '(Anselin 1995; Ord &amp; Getis 1995). At least '
             '1 is required: esda offers no analytical approximation for local Moran\'s I.',
             'Compatibility with plugin v1 output. Not recommended; one-tailed is the standard.',
             with_seed=True,
