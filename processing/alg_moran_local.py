@@ -1,4 +1,7 @@
 # -*- coding: utf-8 -*-
+# Hotspot Analysis v3, a QGIS plugin for LISA statistics.
+# Copyright (C) 2025-2026 Abimael Cereda Junior
+# SPDX-License-Identifier: GPL-3.0-or-later
 """
 Local Moran's I: Univariate LISA statistic for cluster/outlier detection.
 
@@ -33,7 +36,7 @@ class MoranLocal(MoranAlgorithm):
         return 'moranlocal'
 
     def displayName(self):
-        return "Univariate Local Moran’s I"
+        return "Univariate Local Moran's I"
 
     def shortHelpString(self):
         return (

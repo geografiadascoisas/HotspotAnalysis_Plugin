@@ -10,7 +10,7 @@ Repository: https://github.com/geografiadascoisas/HotSpotAnalysis_Plugin
 Issue tracker: https://github.com/geografiadascoisas/HotSpotAnalysis_Plugin/issues
 
 Based on the original **HotSpotAnalysis Plugin** by
-**Daniele Oxoli, Gabriele Prestifilippo, Daniele Bertocchi & Marcos Zurbaràn**
+**Daniele Oxoli, Gabriele Prestifilippo, Mayra Zurbaràn & Stanly Shaji**
 (Politecnico di Milano)  
 Repository: https://github.com/danioxoli/HotSpotAnalysis_Plugin
 
@@ -63,6 +63,12 @@ result = processing.run('hotspotanalysis:getisordgistar', {
 ```
 
 The Moran algorithms are `hotspotanalysis:moranlocal` (parameter `FIELD`) and `hotspotanalysis:moranlocalbv` (parameters `FIELD_X` and `FIELD_Y`). Run `processing.algorithmHelp('hotspotanalysis:moranlocal')` to list all parameters.
+
+The same algorithms run from the command line with `qgis_process`, for example:
+
+```
+qgis_process run hotspotanalysis:getisordgistar -- INPUT=demo_data.shp FIELD=attribute1 OUTPUT=gistar.gpkg
+```
 
 ---
 
@@ -610,7 +616,7 @@ Latest presentation available here: http://www.slideshare.net/danieleoxoli/hotsp
 
 If you use this plugin in published work, please cite the plugin version and the original publication:
 
-> Cereda Junior, A., Oxoli, D., Prestifilippo, G., Bertocchi, D., Zurbaràn, M. (2026). *Hotspot Analysis v3: LISA statistics for QGIS*, version 4.1.0. https://github.com/geografiadascoisas/HotSpotAnalysis_Plugin
+> Cereda Junior, A., Oxoli, D., Prestifilippo, G., Zurbaràn, M., Shaji, S. (2026). *Hotspot Analysis v3: LISA statistics for QGIS*, version 4.1.0. https://github.com/geografiadascoisas/HotSpotAnalysis_Plugin
 
 > Oxoli, D., Prestifilippo, G., Bertocchi, D., Zurbaràn, M. (2017). Enabling spatial autocorrelation mapping in QGIS: The Hotspot Analysis Plugin. *GEAM. Geoingegneria Ambientale e Mineraria*, 151(2), 45–50.
 
@@ -620,16 +626,15 @@ The repository includes a `CITATION.cff` file, so GitHub also offers this citati
 
 ## License
 
-_The Hotspot Analysis plugin is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation._
+_The Hotspot Analysis plugin is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License or (at your option) any later version (GPL-3.0-or-later). See the LICENSE file._
 
-Copyright © 2026 Abimael Cereda Junior - [Geografia das Coisas]  
-Copyright © 2021 Daniele Oxoli - [Politecnico Di Milano] | Gabriele Prestifilippo - [GISdevio]
+Copyright © 2017-2021 Daniele Oxoli, Gabriele Prestifilippo, Mayra Zurbaràn, Stanly Shaji - [Politecnico Di Milano]  
+Copyright © 2025-2026 Abimael Cereda Junior - [Geografia das Coisas]
 
 E-mail (maintainer): ceredajunior@geografiadascoisas.com.br  
 E-mail (original author): daniele.oxoli@polimi.it
 
 ___
 
- [GISdevio]: <https://gisdev.io/en?lang=en>
  [Politecnico Di Milano]: <https://www.polimi.it/>
  [Geografia das Coisas]: <https://geografiadascoisas.com.br>

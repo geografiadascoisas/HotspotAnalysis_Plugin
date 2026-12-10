@@ -10,10 +10,10 @@ authors:
     given-names: "Daniele"
   - family-names: "Prestifilippo"
     given-names: "Gabriele"
-  - family-names: "Bertocchi"
-    given-names: "Daniele"
   - family-names: "Zurbaràn"
-    given-names: "Marcos"
+    given-names: "Mayra"
+  - family-names: "Shaji"
+    given-names: "Stanly"
 repository-code: "https://github.com/geografiadascoisas/HotSpotAnalysis_Plugin"
 license: GPL-3.0-or-later
 keywords:
@@ -31,9 +31,9 @@ references:
       - family-names: "Prestifilippo"
         given-names: "Gabriele"
       - family-names: "Bertocchi"
-        given-names: "Daniele"
+        given-names: "D."
       - family-names: "Zurbaràn"
-        given-names: "Marcos"
+        given-names: "M."
     title: "Enabling spatial autocorrelation mapping in QGIS: The Hotspot Analysis Plugin"
     journal: "GEAM. Geoingegneria Ambientale e Mineraria"
     volume: 151

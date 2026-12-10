@@ -7,7 +7,7 @@ version=4.1.0
 author=Abimael Cereda Junior
 email=ceredajunior@geografiadascoisas.com.br
 
-about=Computes Local Indicators of Spatial Association (LISA) via the QGIS Processing framework. Three algorithms are available: Getis-Ord Gi* (Getis & Ord 1992; Ord & Getis 1995), Univariate Local Moran's I (Anselin 1995), and Bivariate Local Moran's I (Anselin et al. 2002). Built on libpysal/esda. Aligned with GeoDa conventions: Gi* uses star=True, p-values are one-tailed. User-selectable parameters: spatial weights type, binary vs continuous weights, distance metric (Euclidean/Manhattan), row standardization, and permutation count.
+about=Computes Local Indicators of Spatial Association (LISA) via the QGIS Processing framework. Three algorithms are available: Getis-Ord Gi* (Getis & Ord 1992; Ord & Getis 1995), Univariate Local Moran's I (Anselin 1995), and Bivariate Local Moran's I (Anselin et al. 2002). Built on libpysal/esda. Based on the original Hotspot Analysis plugin by Daniele Oxoli, Gabriele Prestifilippo, Mayra Zurbaràn and Stanly Shaji (Politecnico di Milano). Aligned with GeoDa conventions: Gi* uses star=True, p-values are one-tailed. User-selectable parameters: spatial weights type, binary vs continuous weights, distance metric (Euclidean/Manhattan), row standardization, and permutation count.
 
     Dependencies: libpysal and esda (Python packages), which QGIS does not install automatically. On Windows, open the OSGeo4W Shell and run: python -m pip install libpysal esda. See the README for macOS and Linux.
 
@@ -61,6 +61,9 @@ changelog=
           versions, history of earlier versions checked against their source code)
           with a Python quick start; CITATION.cff added; plugin name (v3, third
           generation) and version numbers (4.x) explained
+        - The algorithms are also available from the command line (qgis_process)
+        - Uniform copyright and license headers (GPL-3.0-or-later); original
+          authors credited in the plugin description
 
     4.0.0
         - Complete migration to QGIS Processing framework (QgsProcessingAlgorithm)
@@ -138,12 +141,13 @@ changelog=
     0.2
         - Enabled Anselin Local Moran's I and Bivariate Local Moran computation
 
-license=GPL-3.0
+license=GPL-3.0-or-later
 pip_dependencies=libpysal,esda
 
 tags=hotspot, spatial analysis, LISA, cluster detection, Moran, Getis-Ord, libpysal, esda, GeoDa, processing
 category=Vector
 icon=hotspot.png
+hasProcessingProvider=yes
 
 experimental=False
 deprecated=False
