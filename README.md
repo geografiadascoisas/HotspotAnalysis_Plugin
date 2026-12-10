@@ -226,24 +226,25 @@ python3 -m pip install libpysal esda
 
 ---
 
-### Troubleshooting: `Numba needs NumPy 2.3 or less`
+### Troubleshooting: `Numba needs NumPy X or less`
 
-QGIS 4.x ships with **NumPy 2.4+**. If `numba` is installed in your Python
-environment at a version that only supports NumPy ≤ 2.3, `libpysal` will fail
-to load (even though you did not ask for numba - `libpysal` imports it
-internally via `Gabriel` weights).
+QGIS 4.x can ship a newer NumPy than the installed `numba` supports (for
+example, QGIS 4.4 ships NumPy 2.5 while numba 0.65 requires NumPy ≤ 2.4).
+`libpysal` imports numba internally (via `Gabriel` weights), so it would
+fail to load even though you did not ask for numba.
 
-**Fix - open the OSGeo4W Shell and run:**
+**Since v4.1.0 this is handled automatically:** when numba is installed but
+cannot be imported, the plugin makes `libpysal`/`esda` use their pure-Python
+fallback and shows a warning in the log. Results are identical; permutations
+may be slower on large layers.
+
+If you prefer to restore numba acceleration, open the OSGeo4W Shell and run:
 ```
 python -m pip install --upgrade numba
 ```
 
-Numba 0.62+ supports NumPy 2.4. If the upgrade is not yet available for your
-platform, an alternative is to pin an older libpysal that predates the Gabriel
-dependency:
-```
-python -m pip install "libpysal<4.10" esda
-```
+This only helps once a numba release supports the NumPy version shipped with
+your QGIS.
 
 ---
 
@@ -364,6 +365,8 @@ Tests all thresholds between *Minimum distance* and *Maximum distance* at the gi
 
 Both options are scientifically valid - the choice should reflect the research hypothesis.
 
+**Continuous weights require Row standardization** (Distance Band only). Without it, `esda` applies its binary transform (`'B'`), which converts every non-zero weight to 1 and silently discards the distance decay. Versions up to 4.0.x accepted this combination and produced binary results; since v4.1.0 the algorithm stops with an explanatory error.
+
 ### Distance metric
 
 | Option | Parameter | When to use |
@@ -379,11 +382,11 @@ Divides each weight by the row sum so all rows sum to 1. Removes the effect of v
 
 | Value | Effect |
 |---|---|
-| **0** | Normal approximation (analytic p-value; fast) |
+| **0** | Normal approximation (analytic p-value; fast). **Gi\* only** — local Moran (univariate and bivariate) requires at least 1 permutation |
 | **999** | Default for all algorithms — follows GeoDa and PySAL conventions |
 | **9999** | Higher precision; use for publication-quality results |
 
-All three algorithms default to **999 permutations**, consistent with GeoDa and PySAL/esda (Anselin 1995; Ord & Getis 1995). The permutation procedure is statistically identical across Gi*, Local Moran's I, and Bivariate Local Moran's I — there is no methodological basis for using a different default between them. Set to 0 for a fast analytical approximation (normal distribution), which is less robust for small or irregular neighbourhood structures.
+All three algorithms default to **999 permutations**, consistent with GeoDa and PySAL/esda (Anselin 1995; Ord & Getis 1995). The permutation procedure is statistically identical across Gi*, Local Moran's I, and Bivariate Local Moran's I — there is no methodological basis for using a different default between them. For Gi\*, set to 0 for a fast analytical approximation (normal distribution), which is less robust for small or irregular neighbourhood structures. `esda` provides no analytical approximation for local Moran's I, so both Moran algorithms require at least 1 permutation (as in GeoDa).
 
 ---
 
@@ -563,7 +566,7 @@ The `p_fdr` field applies the **Benjamini-Hochberg (BH) procedure** to control t
 
 **Note on Bonferroni vs FDR:** Bonferroni correction (`α / N`) is far too conservative for spatial data because neighbouring features are not independent — the effective number of independent tests is much smaller than N. FDR is the standard approach for LISA, as implemented in GeoDa.
 
-**Note on analytical p-values (permutations = 0):** FDR is most meaningful when applied to permutation-based pseudo p-values. When using the analytical normal approximation, `p_fdr` is still valid but provides less empirical grounding. The log will note this when permutations = 0.
+**Note on analytical p-values (permutations = 0, Gi* only):** FDR is most meaningful when applied to permutation-based pseudo p-values. When using the analytical normal approximation, `p_fdr` is still valid but provides less empirical grounding. The log will note this when permutations = 0.
 
 ---
 

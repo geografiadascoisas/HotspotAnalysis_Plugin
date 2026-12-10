@@ -41,7 +41,10 @@ from qgis.core import (
 )
 from qgis.PyQt.QtCore import QVariant
 
-from .utils import min_threshold_from_coords, dependency_error_message, StylePostProcessor, fdr_bh
+from .utils import (
+    min_threshold_from_coords, dependency_error_message, StylePostProcessor, fdr_bh,
+    to_float, disable_broken_numba, NUMBA_DISABLED_WARNING, CONTINUOUS_WEIGHTS_ERROR,
+)
 
 # esda / libpysal are imported lazily inside processAlgorithm — see alg_gi_star.py.
 
@@ -75,6 +78,7 @@ class MoranLocalBV(QgsProcessingAlgorithm):
     ROW_STANDARDIZE = 'ROW_STANDARDIZE'
     PERMUTATIONS    = 'PERMUTATIONS'
     TWO_TAILED      = 'TWO_TAILED'
+    SEED            = 'SEED'
     OUTPUT          = 'OUTPUT'
 
     WEIGHTS_OPTIONS  = [
@@ -124,18 +128,26 @@ class MoranLocalBV(QgsProcessingAlgorithm):
             'spatial autocorrelation within the Min / Max / Step range.<br>'
             '<i>Minimum / Maximum / Step</i> — Search bounds for automatic threshold optimisation.<br>'
             '<i>K neighbors</i> — Number of nearest neighbours (KNN only).<br>'
-            '<i>Binary weights</i> — Checked: neighbours count equally. Unchecked: weight decreases with distance.<br>'
+            '<i>Binary weights</i> — Checked: neighbours count equally. Unchecked: weight decreases with distance (Distance Band only; requires Row standardization).<br>'
             '<i>Distance metric</i> — Formula used to measure distances between features.<br>'
             '<i>Row standardization</i> — Normalises each row so weights sum to 1. '
             'Useful when features have unequal numbers of neighbours.<br>'
             '<i>Random permutations</i> — Monte Carlo simulations to compute the p-value. '
-            'Default 999. 0 = analytical approximation.<br>'
+            'Default 999. Minimum 1: esda offers no analytical approximation for local Moran\'s I.<br>'
+            '<i>Random Seed</i> — seed for the permutation generator. '
+            'Default 123456789 matches GeoDa.<br>'
             '<i>Two-tailed p-value</i> — Compatibility with plugin v1 output. '
             'Not recommended; one-tailed is the standard.</p>'
             '<p><b>Output fields</b><br>'
+            '<i>LISA_I</i> — raw bivariate local Moran\'s I value (same as GeoDa LISA I)<br>'
             '<i>Z_score</i> — standardised bivariate Moran value<br>'
+            '<i>SP_LAG</i> — spatial lag of Field Y (weighted average of Y across neighbours). '
+            'Matches GeoDa when Row standardization is enabled.<br>'
             '<i>p_value</i> — one-tailed pseudo p-value<br>'
-            '<i>q_value</i> — spatial quadrant: 1 = HH, 2 = LH, 3 = LL, 4 = HL<br>'
+            '<i>q_value</i> — PySAL spatial quadrant (no significance filter): '
+            '1 = HH, 2 = LH, 3 = LL, 4 = HL<br>'
+            '<i>CLUSTER</i> — GeoDa-aligned cluster type: 0 = Not Significant (p &gt; 0.05), '
+            '1 = HH, 2 = LL, 3 = LH, 4 = HL<br>'
             '<i>p_fdr</i> — Benjamini-Hochberg adjusted p-value for multiple comparisons '
             '(Caldas de Castro &amp; Singer 2006)</p>'
             '<p><b>NULL / NaN values</b><br>'
@@ -242,7 +254,7 @@ class MoranLocalBV(QgsProcessingAlgorithm):
             'Binary weights (0/1) — unchecked = continuous (distance-decay)',
             defaultValue=True,
         )
-        param.setHelp('Checked: neighbours count equally. Unchecked: weight decreases with distance.')
+        param.setHelp('Checked: neighbours count equally. Unchecked: weight decreases with distance (Distance Band only; requires Row standardization).')
         self.addParameter(param)
 
         param = QgsProcessingParameterEnum(
@@ -262,11 +274,11 @@ class MoranLocalBV(QgsProcessingAlgorithm):
 
         param = QgsProcessingParameterNumber(
             self.PERMUTATIONS,
-            'Random permutations (0 = normal approximation)',
+            'Random permutations',
             type=QgsProcessingParameterNumber.Integer,
-            minValue=0, defaultValue=999,
+            minValue=1, defaultValue=999,
         )
-        param.setHelp('Monte Carlo simulations to compute the p-value. Default 999, following GeoDa and PySAL conventions (Anselin 1995; Ord &amp; Getis 1995). 0 = analytical approximation (faster but less robust).')
+        param.setHelp('Monte Carlo simulations to compute the p-value. Default 999, following GeoDa and PySAL conventions (Anselin 1995; Ord &amp; Getis 1995). At least 1 is required: esda offers no analytical approximation for local Moran\'s I.')
         self.addParameter(param)
 
         param = QgsProcessingParameterBoolean(
@@ -275,6 +287,17 @@ class MoranLocalBV(QgsProcessingAlgorithm):
             defaultValue=False,
         )
         param.setHelp('Compatibility with plugin v1 output. Not recommended; one-tailed is the standard.')
+        self.addParameter(param)
+
+        param = QgsProcessingParameterNumber(
+            self.SEED, 'Random Seed (GeoDa default = 123456789)',
+            type=QgsProcessingParameterNumber.Integer,
+            defaultValue=123456789,
+        )
+        param.setHelp(
+            'Seed for the random number generator used in Monte Carlo permutations. '
+            'Ensures reproducibility of p-values. The default 123456789 matches GeoDa.'
+        )
         self.addParameter(param)
 
         self.addParameter(QgsProcessingParameterFeatureSink(
@@ -286,11 +309,12 @@ class MoranLocalBV(QgsProcessingAlgorithm):
     # ------------------------------------------------------------------
 
     def processAlgorithm(self, parameters, context, feedback):
+        numba_disabled = disable_broken_numba()
         try:
             from esda import Moran_Local_BV, Moran
             from libpysal.weights.distance import DistanceBand
             from libpysal.weights.contiguity import Queen
-            from libpysal.weights import KNN
+            from libpysal.weights import KNN, lag_spatial
         except Exception as e:
             raise QgsProcessingException(
                 f"{dependency_error_message(str(e))}\n\nOriginal error: {e}"
@@ -306,6 +330,12 @@ class MoranLocalBV(QgsProcessingAlgorithm):
         row_std      = self.parameterAsBoolean(parameters, self.ROW_STANDARDIZE, context)
         permutations = self.parameterAsInt(parameters, self.PERMUTATIONS, context)
         type_w       = 'R' if row_std else 'B'
+
+        if numba_disabled:
+            feedback.pushWarning(NUMBA_DISABLED_WARNING)
+
+        if weights_type == 0 and not binary and not row_std:
+            raise QgsProcessingException(CONTINUOUS_WEIGHTS_ERROR)
 
         geom_type = source.geometryType()
 
@@ -328,8 +358,8 @@ class MoranLocalBV(QgsProcessingAlgorithm):
 
         for feat in source.getFeatures():
             attrs = feat.attributes()
-            x_val = float(attrs[idx_x]) if attrs[idx_x] is not None else float('nan')
-            y_val = float(attrs[idx_y]) if attrs[idx_y] is not None else float('nan')
+            x_val = to_float(attrs[idx_x])
+            y_val = to_float(attrs[idx_y])
             geom = feat.geometry()
             if geom_type == QgsWkbTypes.PointGeometry:
                 pt = geom.asPoint()
@@ -462,7 +492,8 @@ class MoranLocalBV(QgsProcessingAlgorithm):
         feedback.pushInfo(f'Weights: {threshold_used}')
 
         # --- Bivariate Local Moran's I computation ----------------------
-        np.random.seed(12345)
+        seed_val = self.parameterAsInt(parameters, self.SEED, context)
+        np.random.seed(seed_val)
         # x_arr = focal variable (X at location i)
         # y_arr = spatially lagged variable (Y at neighbours j)
         # n_jobs=1 is mandatory: joblib's loky backend cannot safely spawn
@@ -473,35 +504,30 @@ class MoranLocalBV(QgsProcessingAlgorithm):
 
         feedback.setProgress(75)
 
-        from scipy.stats import norm as _norm
-        use_perm   = permutations > 0 and hasattr(statistics, 'p_sim')
         two_tailed = self.parameterAsBoolean(parameters, self.TWO_TAILED, context)
-        if use_perm:
-            z_arr_out = statistics.z_sim
-            p_arr_out = np.minimum(statistics.p_sim, 1.0 - statistics.p_sim)
-        else:
-            z_arr_out = statistics.z_norm
-            p_arr_out = _norm.sf(np.abs(z_arr_out))
+        z_arr_out = statistics.z_sim
+        p_arr_out = np.minimum(statistics.p_sim, 1.0 - statistics.p_sim)
         if two_tailed:
             p_arr_out = np.minimum(p_arr_out * 2.0, 1.0)
 
-        q_arr = getattr(statistics, 'q', None)
+        q_arr    = getattr(statistics, 'q', None)
+        lisa_arr = statistics.Is
+        lag_arr  = lag_spatial(w, y_arr)
 
         p_fdr = fdr_bh(p_arr_out)
-        if permutations == 0:
-            feedback.pushInfo(
-                'Note: FDR correction applied to analytical p-values. '
-                'For more robust inference, consider setting permutations > 0.'
-            )
 
         # Map results back to full feature array (NaN for excluded features)
         n_all     = len(features_data)
         z_out     = np.full(n_all, float('nan'))
         p_out     = np.full(n_all, float('nan'))
         p_fdr_out = np.full(n_all, float('nan'))
+        lisa_out  = np.full(n_all, float('nan'))
+        lag_out   = np.full(n_all, float('nan'))
         z_out[valid]     = z_arr_out
         p_out[valid]     = p_arr_out
         p_fdr_out[valid] = p_fdr
+        lisa_out[valid]  = lisa_arr
+        lag_out[valid]   = lag_arr
         q_out = None
         if q_arr is not None:
             q_out = np.full(n_all, 0, dtype=int)
@@ -509,9 +535,12 @@ class MoranLocalBV(QgsProcessingAlgorithm):
 
         # --- Build output -----------------------------------------------
         out_fields = QgsFields(source.fields())
+        out_fields.append(QgsField('LISA_I',  QVariant.Double))
         out_fields.append(QgsField('Z_score', QVariant.Double))
+        out_fields.append(QgsField('SP_LAG',  QVariant.Double))
         out_fields.append(QgsField('p_value', QVariant.Double))
         out_fields.append(QgsField('q_value', QVariant.Int))
+        out_fields.append(QgsField('CLUSTER', QVariant.Int))
         out_fields.append(QgsField('p_fdr',   QVariant.Double))
 
         (sink, dest_id) = self.parameterAsSink(
@@ -522,9 +551,23 @@ class MoranLocalBV(QgsProcessingAlgorithm):
         for i, (feat, _, _, _) in enumerate(features_data):
             out_feat = QgsFeature(out_fields)
             out_feat.setGeometry(feat.geometry())
-            qval = int(q_out[i]) if q_out is not None and not nan_mask[i] else None
+            qval_pysal = int(q_out[i]) if q_out is not None and not nan_mask[i] else None
+            cluster_val = None
+            if qval_pysal is not None:
+                if p_out[i] > 0.05:
+                    cluster_val = 0
+                else:
+                    cluster_val = {1: 1, 2: 3, 3: 2, 4: 4}.get(qval_pysal, 0)
             out_feat.setAttributes(
-                feat.attributes() + [float(z_out[i]), float(p_out[i]), qval, float(p_fdr_out[i])]
+                feat.attributes() + [
+                    float(lisa_out[i]),
+                    float(z_out[i]),
+                    float(lag_out[i]),
+                    float(p_out[i]),
+                    qval_pysal,
+                    cluster_val,
+                    float(p_fdr_out[i]),
+                ]
             )
             sink.addFeature(out_feat, QgsFeatureSink.FastInsert)
 

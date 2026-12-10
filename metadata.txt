@@ -1,9 +1,9 @@
 [general]
-name=Hotspot Analysis v4
+name=Hotspot Analysis v3
 qgisMinimumVersion=3.22
 qgisMaximumVersion=4.99
 description=LISA statistics for geographical cluster detection (Getis-Ord Gi*, Local Moran's I, Bivariate Local Moran's I) — Processing framework, QGIS 3.22+ and 4.x.
-version=4.0.0
+version=4.1.0
 author=Abimael Cereda Junior
 email=ceredajunior@geografiadascoisas.com.br
 
@@ -16,6 +16,25 @@ repository=https://github.com/geografiadascoisas/HotSpotAnalysis_Plugin
 homepage=https://github.com/geografiadascoisas/HotSpotAnalysis_Plugin
 
 changelog=
+    4.1.0
+        - Fixed: QGIS 4.4 ships NumPy 2.5, which the installed numba does not support,
+          so libpysal failed to import and no algorithm could run. When numba is
+          present but broken, libpysal/esda now use their pure-Python fallback
+          (identical results; a warning is shown in the log)
+        - Fixed: on QGIS 3.x, NULL values in double fields arrive as QVariant and
+          made every algorithm fail with TypeError; they are now excluded as intended
+        - Fixed: unchecking 'Binary weights' without 'Row standardization' had no
+          effect (esda's 'B' transform turns every weight into 0/1). This combination
+          now stops with an explanatory error instead of silently returning binary results
+        - Fixed: Local Moran's I and Bivariate Local Moran's I crashed with
+          permutations = 0 (esda provides no analytical approximation for them);
+          the minimum is now 1 permutation, as in GeoDa
+        - New output fields for both Moran algorithms: LISA_I (raw local I, as GeoDa
+          "LISA I"), SP_LAG (spatial lag) and CLUSTER (GeoDa-aligned cluster code:
+          0 = not significant, 1 = HH, 2 = LL, 3 = LH, 4 = HL)
+        - New Random Seed parameter for both Moran algorithms (default 123456789,
+          as in GeoDa)
+
     4.0.0
         - Complete migration to QGIS Processing framework (QgsProcessingAlgorithm)
         - Three independent algorithms in the Processing Toolbox, Graphical Modeler, and batch mode

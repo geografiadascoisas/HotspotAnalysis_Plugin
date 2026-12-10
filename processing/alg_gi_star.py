@@ -32,7 +32,10 @@ from qgis.core import (
 )
 from qgis.PyQt.QtCore import QVariant
 
-from .utils import min_threshold_from_coords, dependency_error_message, StylePostProcessor, fdr_bh
+from .utils import (
+    min_threshold_from_coords, dependency_error_message, StylePostProcessor, fdr_bh,
+    to_float, disable_broken_numba, NUMBA_DISABLED_WARNING, CONTINUOUS_WEIGHTS_ERROR,
+)
 
 # esda / libpysal are imported lazily inside processAlgorithm so that any
 # import error (ImportError, OSError, AttributeError, etc.) is captured and
@@ -113,7 +116,7 @@ class GetisOrdGiStar(QgsProcessingAlgorithm):
             'spatial autocorrelation within the Min / Max / Step range.<br>'
             '<i>Minimum / Maximum / Step</i> — Search bounds for automatic threshold optimisation.<br>'
             '<i>K neighbors</i> — Number of nearest neighbours (KNN only).<br>'
-            '<i>Binary weights</i> — Checked: neighbours count equally. Unchecked: weight decreases with distance.<br>'
+            '<i>Binary weights</i> — Checked: neighbours count equally. Unchecked: weight decreases with distance (Distance Band only; requires Row standardization).<br>'
             '<i>Distance metric</i> — Formula used to measure distances between features.<br>'
             '<i>Row standardization</i> — Normalises each row so weights sum to 1. '
             'Useful when features have unequal numbers of neighbours.<br>'
@@ -222,7 +225,7 @@ class GetisOrdGiStar(QgsProcessingAlgorithm):
             'Binary weights (0/1) — unchecked = continuous (distance-decay)',
             defaultValue=True,
         )
-        param.setHelp('Checked: neighbours count equally. Unchecked: weight decreases with distance.')
+        param.setHelp('Checked: neighbours count equally. Unchecked: weight decreases with distance (Distance Band only; requires Row standardization).')
         self.addParameter(param)
 
         param = QgsProcessingParameterEnum(
@@ -266,6 +269,7 @@ class GetisOrdGiStar(QgsProcessingAlgorithm):
     # ------------------------------------------------------------------
 
     def processAlgorithm(self, parameters, context, feedback):
+        numba_disabled = disable_broken_numba()
         try:
             from esda import G_Local, Moran
             from libpysal.weights.distance import DistanceBand
@@ -285,6 +289,12 @@ class GetisOrdGiStar(QgsProcessingAlgorithm):
         row_std      = self.parameterAsBoolean(parameters, self.ROW_STANDARDIZE, context)
         permutations = self.parameterAsInt(parameters, self.PERMUTATIONS, context)
         type_w       = 'R' if row_std else 'B'
+
+        if numba_disabled:
+            feedback.pushWarning(NUMBA_DISABLED_WARNING)
+
+        if weights_type == 0 and not binary and not row_std:
+            raise QgsProcessingException(CONTINUOUS_WEIGHTS_ERROR)
 
         geom_type = source.geometryType()
 
@@ -306,7 +316,7 @@ class GetisOrdGiStar(QgsProcessingAlgorithm):
 
         for feat in source.getFeatures():
             val = feat.attributes()[field_idx]
-            y_val = float(val) if val is not None else float('nan')
+            y_val = to_float(val)
             geom = feat.geometry()
             if geom_type == QgsWkbTypes.PointGeometry:
                 pt = geom.asPoint()

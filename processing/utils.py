@@ -4,9 +4,66 @@ Shared utilities for Hotspot Analysis processing algorithms.
 """
 
 import os
+import sys
 import numpy as np
 
 from qgis.core import QgsProcessingLayerPostProcessorInterface
+
+
+def to_float(val):
+    """
+    Convert an attribute value to float, mapping NULL to NaN.
+
+    QGIS 4.x (PyQt6) returns NULL attributes as None, but QGIS 3.x (PyQt5)
+    returns a NULL QVariant, which is not None and makes float() raise
+    TypeError.
+    """
+    if val is None:
+        return float('nan')
+    if hasattr(val, 'isNull') and val.isNull():
+        return float('nan')
+    return float(val)
+
+
+def disable_broken_numba():
+    """
+    Let libpysal/esda fall back to pure Python when numba is installed but
+    cannot be imported (e.g. QGIS 4.4 ships NumPy 2.5 while numba 0.65
+    requires NumPy <= 2.4).
+
+    A broken numba raises ImportError. Some guards in libpysal (for example
+    weights/gabriel.py) catch only ModuleNotFoundError, so the whole libpysal
+    import fails. A None entry in sys.modules makes `import numba` raise
+    ModuleNotFoundError, which every guard in libpysal and esda catches.
+
+    Returns True if numba was disabled for this QGIS session.
+    """
+    if 'numba' in sys.modules:
+        return sys.modules['numba'] is None
+    try:
+        import numba  # noqa: F401
+        return False
+    except ModuleNotFoundError:
+        return False
+    except Exception:
+        for name in [m for m in sys.modules if m == 'numba' or m.startswith('numba.')]:
+            del sys.modules[name]
+        sys.modules['numba'] = None
+        return True
+
+
+NUMBA_DISABLED_WARNING = (
+    "numba is installed but incompatible with this QGIS's NumPy version; "
+    "libpysal/esda are running in pure-Python mode. Results are identical, "
+    "but permutations may be slower on large layers."
+)
+
+CONTINUOUS_WEIGHTS_ERROR = (
+    "Continuous (distance-decay) weights require 'Row standardization'. "
+    "Without it, esda converts every weight to binary (0/1) and the "
+    "distance decay is silently lost. Enable 'Row standardization', or "
+    "check 'Binary weights'."
+)
 
 
 class StylePostProcessor(QgsProcessingLayerPostProcessorInterface):
@@ -103,18 +160,17 @@ def dependency_error_message(original_error: str = "") -> str:
     fail to import.  If original_error mentions 'numba' or 'NumPy', a
     targeted fix is appended.
     """
-    import sys
-
     base = (
         "Hotspot Analysis could not load 'libpysal' / 'esda'.\n\n"
     )
 
     # Targeted hint for the numba/NumPy version conflict (QGIS 4.x ships
-    # NumPy 2.4+; older numba builds only support ≤ 2.3).
+    # newer NumPy releases than numba supports). disable_broken_numba() handles
+    # the common case; this hint covers any remaining failure.
     numba_hint = ""
     if "numba" in original_error.lower() or "numpy" in original_error.lower():
         numba_hint = (
-            "Detected cause: numba version conflict with NumPy 2.4.\n"
+            "Detected cause: numba version conflict with this QGIS's NumPy.\n"
             "Fix — open the OSGeo4W Shell and run:\n"
             "  python -m pip install --upgrade numba\n\n"
             "Alternative (avoids the numba dependency entirely):\n"
