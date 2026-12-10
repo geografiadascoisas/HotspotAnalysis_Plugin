@@ -11,13 +11,7 @@ from qgis.core import QgsProcessingLayerPostProcessorInterface
 
 
 def to_float(val):
-    """
-    Convert an attribute value to float, mapping NULL to NaN.
-
-    QGIS 4.x (PyQt6) returns NULL attributes as None, but QGIS 3.x (PyQt5)
-    returns a NULL QVariant, which is not None and makes float() raise
-    TypeError.
-    """
+    """Convert an attribute to float; NULL (None in QGIS 4, QVariant in QGIS 3) becomes NaN."""
     if val is None:
         return float('nan')
     if hasattr(val, 'isNull') and val.isNull():
@@ -27,16 +21,10 @@ def to_float(val):
 
 def disable_broken_numba():
     """
-    Let libpysal/esda fall back to pure Python when numba is installed but
-    cannot be imported (e.g. QGIS 4.4 ships NumPy 2.5 while numba 0.65
-    requires NumPy <= 2.4).
-
-    A broken numba raises ImportError. Some guards in libpysal (for example
-    weights/gabriel.py) catch only ModuleNotFoundError, so the whole libpysal
-    import fails. A None entry in sys.modules makes `import numba` raise
-    ModuleNotFoundError, which every guard in libpysal and esda catches.
-
-    Returns True if numba was disabled for this QGIS session.
+    Make libpysal/esda use their pure-Python fallback when numba is installed
+    but cannot be imported (e.g. QGIS 4.4 ships NumPy 2.5; numba 0.65 needs
+    <= 2.4). libpysal only catches ModuleNotFoundError, which a None entry in
+    sys.modules produces. Returns True if numba was disabled.
     """
     if 'numba' in sys.modules:
         return sys.modules['numba'] is None
@@ -68,13 +56,9 @@ CONTINUOUS_WEIGHTS_ERROR = (
 
 class StylePostProcessor(QgsProcessingLayerPostProcessorInterface):
     """
-    Applies a QML style to an output layer after it has been loaded into
-    the project.  Must be registered via
-    context.layerToLoadOnCompletionDetails(dest_id).setPostProcessor(...)
-    because context.getMapLayer() returns None during processAlgorithm.
-
-    The _instance class variable keeps the object alive until QGIS calls
-    postProcessLayer — without it Python may garbage-collect it first.
+    Applies a QML style once the output layer is loaded (the layer does not
+    exist yet during processAlgorithm). _instance keeps the object alive
+    until QGIS calls postProcessLayer.
     """
     _instance = None
 
@@ -95,19 +79,8 @@ class StylePostProcessor(QgsProcessingLayerPostProcessorInterface):
 
 def min_threshold_from_coords(coords):
     """
-    Compute the minimum distance threshold: the maximum nearest-neighbour
-    distance across all points, ensuring every point has at least one
-    neighbour within the returned distance (Ord & Getis 1995).
-
-    Uses scipy KDTree when available; falls back to O(n²) otherwise.
-
-    Parameters
-    ----------
-    coords : list of (x, y) tuples
-
-    Returns
-    -------
-    float
+    Largest nearest-neighbour distance among the points: the smallest
+    threshold that gives every point at least one neighbour.
     """
     arr = np.asarray(coords, dtype=float)
     n = len(arr)
@@ -135,12 +108,7 @@ def min_threshold_from_coords(coords):
 
 
 def fdr_bh(p_values):
-    """
-    Benjamini-Hochberg FDR correction for multiple comparisons in LISA.
-
-    Following Caldas de Castro & Singer (2006) Geographical Analysis 38(2).
-    Returns BH-adjusted p-values in original feature order.
-    """
+    """Benjamini-Hochberg adjusted p-values, in input order (Caldas de Castro & Singer 2006)."""
     p = np.asarray(p_values, dtype=float)
     n = len(p)
     if n == 0:
@@ -155,18 +123,11 @@ def fdr_bh(p_values):
 
 
 def dependency_error_message(original_error: str = "") -> str:
-    """
-    Return a clear installation/troubleshooting message when libpysal/esda
-    fail to import.  If original_error mentions 'numba' or 'NumPy', a
-    targeted fix is appended.
-    """
+    """Installation hint shown when libpysal/esda cannot be imported."""
     base = (
         "Hotspot Analysis could not load 'libpysal' / 'esda'.\n\n"
     )
 
-    # Targeted hint for the numba/NumPy version conflict (QGIS 4.x ships
-    # newer NumPy releases than numba supports). disable_broken_numba() handles
-    # the common case; this hint covers any remaining failure.
     numba_hint = ""
     if "numba" in original_error.lower() or "numpy" in original_error.lower():
         numba_hint = (
