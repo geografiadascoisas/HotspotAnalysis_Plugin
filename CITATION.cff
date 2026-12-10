@@ -1,0 +1,43 @@
+cff-version: 1.2.0
+message: "If you use this plugin in your research, please cite it as below, together with the original plugin publication."
+type: software
+title: "Hotspot Analysis: LISA statistics for QGIS (Getis-Ord Gi*, Local Moran's I, Bivariate Local Moran's I)"
+version: 4.1.0
+authors:
+  - family-names: "Cereda Junior"
+    given-names: "Abimael"
+  - family-names: "Oxoli"
+    given-names: "Daniele"
+  - family-names: "Prestifilippo"
+    given-names: "Gabriele"
+  - family-names: "Bertocchi"
+    given-names: "Daniele"
+  - family-names: "Zurbaràn"
+    given-names: "Marcos"
+repository-code: "https://github.com/geografiadascoisas/HotSpotAnalysis_Plugin"
+license: GPL-3.0-or-later
+keywords:
+  - QGIS
+  - LISA
+  - hot spot analysis
+  - Getis-Ord Gi*
+  - Local Moran's I
+  - spatial autocorrelation
+references:
+  - type: article
+    authors:
+      - family-names: "Oxoli"
+        given-names: "Daniele"
+      - family-names: "Prestifilippo"
+        given-names: "Gabriele"
+      - family-names: "Bertocchi"
+        given-names: "Daniele"
+      - family-names: "Zurbaràn"
+        given-names: "Marcos"
+    title: "Enabling spatial autocorrelation mapping in QGIS: The Hotspot Analysis Plugin"
+    journal: "GEAM. Geoingegneria Ambientale e Mineraria"
+    volume: 151
+    issue: 2
+    start: 45
+    end: 50
+    year: 2017

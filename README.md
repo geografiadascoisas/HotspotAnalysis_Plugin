@@ -24,9 +24,11 @@ Repository: https://github.com/danioxoli/HotSpotAnalysis_Plugin
 
 Hotspot Analysis v4 is a QGIS plugin implementing **Local Indicators of Spatial Association (LISA)** using the Python libraries **libpysal** and **esda**. Version 4 migrates the plugin to the **QGIS Processing framework**, making all three algorithms available in the Processing Toolbox, the Graphical Modeler and batch processing - with no custom dialog required.
 
-The plugin is designed to be **scientific and didactic**: all methodological choices are exposed as explicit parameters and this documentation explains the reasoning behind each one, aligned with the original references and GeoDa conventions.
+The plugin is designed to be **scientific and didactic**: each methodological choice is either a parameter or a fixed, documented default, and this documentation explains the reasoning behind each one, aligned with the original references and GeoDa conventions.
 
-Available in the QGIS **Processing Toolbox** under *Hotspot Analysis v4 → LISA*:
+In the QGIS Plugin Repository the plugin is listed under its historical name **Hotspot Analysis v3**; the current plugin version is 4.1.0.
+
+Available in the QGIS **Processing Toolbox** under *Hotspot Analysis → LISA*:
 
 - **Getis-Ord Gi\***  
   Detection of significant hotspots (high–high clusters) and coldspots (low–low clusters).
@@ -37,13 +39,30 @@ Available in the QGIS **Processing Toolbox** under *Hotspot Analysis v4 → LISA
 - **Local Moran's I (bivariate)**  
   Measures cross-variable local association between two spatial attributes.
 
-The output layer includes:
+The output layer keeps all original attributes and adds:
 
-- `Z_score`  
-- `p_value`  
-- `q_value` (for Moran's I only)  
-- `p_fdr`: Benjamini-Hochberg adjusted p-value for multiple comparisons  
-- All original attributes preserved
+- `Z_score` and `p_value` (all algorithms)
+- `p_fdr`: Benjamini-Hochberg adjusted p-value for multiple comparisons (all algorithms)
+- `LISA_I`, `SP_LAG`, `q_value` and `CLUSTER` (Moran algorithms only)
+
+See *Output Fields* for details.
+
+### Quick start (Python console)
+
+```python
+import processing
+
+result = processing.run('hotspotanalysis:getisordgistar', {
+    'INPUT': '/path/to/demo_data.shp',
+    'FIELD': 'attribute1',
+    'WEIGHTS_TYPE': 0,        # 0 = Distance Band, 1 = KNN, 2 = Queen (polygons)
+    'THRESHOLD': None,        # empty: smallest distance giving every feature a neighbour
+    'PERMUTATIONS': 999,
+    'OUTPUT': 'memory:',
+})
+```
+
+The Moran algorithms are `hotspotanalysis:moranlocal` (parameter `FIELD`) and `hotspotanalysis:moranlocalbv` (parameters `FIELD_X` and `FIELD_Y`). Run `processing.algorithmHelp('hotspotanalysis:moranlocal')` to list all parameters.
 
 ---
 
@@ -204,6 +223,9 @@ Inside QGIS:
 
 Hotspot Analysis v4 requires two Python libraries: `libpysal` and `esda`.
 These must be installed in the same Python environment used by QGIS.
+`pip` also installs their own dependencies, including **SciPy**, which the
+plugin uses directly (KDTree for distances and the normal distribution for
+analytical p-values).
 
 > **Note on automatic installation:** the plugin metadata lists `libpysal` and
 > `esda` in `pip_dependencies`, but QGIS itself does not read this field (checked
@@ -219,8 +241,8 @@ python -m pip install libpysal esda
 
 #### Windows: standalone QGIS installer
 
-If the automatic installation did not occur, open the **OSGeo4W Shell**
-included with your QGIS installation and run the same command above.
+Open the **OSGeo4W Shell** included with your QGIS installation (Start Menu,
+QGIS folder) and run the same command above.
 
 #### macOS
 ```
@@ -256,16 +278,12 @@ your QGIS.
 
 ---
 
-### Optional: SciPy Optimization (KDTree)
+### Tested versions
 
-If SciPy is available, the plugin automatically uses KDTree for optimized spatial distance computations.
-
-To install (optional):
-```
-pip install scipy
-```
-
-If SciPy is not installed, the plugin uses a safe O(n²) fallback.
+Version 4.1.0 was tested on **QGIS 3.44 LTR** and **QGIS 4.4** (Windows,
+libpysal 4.13, esda 2.8). The declared minimum is QGIS 3.22, but versions
+older than 3.44 were not tested for this release; please report any problem
+in the issue tracker.
 
 ---
 
@@ -411,13 +429,27 @@ All three algorithms default to **999 permutations**, consistent with GeoDa and 
 
 ### Formula
 
-The plugin computes p-values as **one-tailed using the absolute value of the Z-score**:
+All p-values are **one-tailed, in the direction of the observed value**, so hot spots and cold spots (or positive and negative local Moran values) are treated symmetrically.
+
+**With permutations (default, 999; all algorithms):** conditional permutation pseudo p-value (Anselin 1995):
+
+```
+p = (k + 1) / (P + 1)
+```
+
+where P is the number of permutations and k the number of permuted statistics at least as extreme as the observed one, counted in the tail where the observed value lies. This is the same value as esda's current `p_sim`; since v4.1.0 the plugin computes it itself, so a future change of the esda default will not change the results.
+
+**With permutations = 0 (Gi\* only):** analytical p-value from the normal approximation of the Gi\* z-score (Ord & Getis 1995):
 
 ```
 p = 1 − Φ(|Z|)
 ```
 
-where Φ is the standard normal CDF. This is the formulation used in the primary spatial analysis references (Anselin 1995; Ord & Getis 1995) and in standard implementations of these statistics.
+where Φ is the standard normal CDF. The Moran algorithms always use permutations.
+
+In both cases `Z_score` gives the direction (sign) and `p_value` the significance. For Gi\*, `Z_score` is always the analytical z-score; for the Moran algorithms it is the z-score of the observed value against the permutation distribution (as in esda).
+
+Under the normal approximation, the p-value thresholds correspond to these |Z| values:
 
 | |Z| | p (one-tailed \|Z\|) | Confidence level |
 |---|---|---|
@@ -434,11 +466,11 @@ Using the raw signed Z in `1 − Φ(Z)` gives a **directional** p-value:
 
 This is methodologically wrong: a cold spot at Z = −2.58 is just as statistically significant as a hot spot at Z = +2.58. Using `1 − Φ(|Z|)` treats both directions correctly and symmetrically. The **direction** of the cluster (hot or cold) is already encoded in the sign of the Z_score - p_value is the measure of significance, not of direction.
 
-The esda library returns `1 − Φ(Z)` (signed) for `G_Local.p_norm`, which incorrectly renders cold spots invisible in the default output layer style. This plugin overrides that calculation to use `1 − Φ(|Z|)` consistently for all three statistics.
+Up to v3.x the plugin used the signed form, which made cold spots invisible in the output style. Since v4.0, the analytical Gi\* p-value uses `1 − Φ(|Z|)`, and the permutation p-values of all three algorithms are counted in the tail of the observed value, which is the same principle.
 
 ### Default QML classification
 
-The default output style classifies features using **p_value as the primary significance criterion** and **sign(Z_score) as the secondary direction criterion**. This approach follows GeoDa and the original references: p_value measures whether the association is statistically significant; the sign of Z_score identifies the direction (hot or cold cluster).
+**Gi\*:** the default output style classifies features using **p_value as the primary significance criterion** and **sign(Z_score) as the secondary direction criterion**. This approach follows GeoDa and the original references: p_value measures whether the association is statistically significant; the sign of Z_score identifies the direction (hot or cold cluster).
 
 | Condition | Label |
 |---|---|
@@ -451,6 +483,8 @@ The default output style classifies features using **p_value as the primary sign
 | Z_score > 0 AND p_value ≤ 0.005 | hotspot 99% confidence |
 
 Under the normal approximation with `1 − Φ(|Z|)`, the p_value thresholds correspond exactly to the Z_score ranges |Z| ≥ 1.65 (90%), ≥ 1.96 (95%), ≥ 2.58 (99%). With permutation-based p-values the two can diverge, making the p_value-primary approach the only correct one for both modes.
+
+**Local Moran's I (univariate and bivariate):** the default style shows the quadrant `q_value` (HH, LH, LL, HL) of features with `p_value ≤ 0.05`, and "Not Significant" otherwise.
 
 ### Two-tailed option (v1 compatibility)
 
@@ -494,7 +528,7 @@ This section documents a systematic comparison of implementation choices across 
 | Aspect | Literature | danioxoli v1/v3.x | GeoDa 1.22 | Commercial GIS | **This plugin (v4)** |
 |---|---|---|---|---|---|
 | Gi* variant (`star`) | `star=True` [1] | `star=False` ✗ | `star=True` ✓ | `star=True` ✓ | `star=True` ✓ |
-| p-value formula | `1 − Φ(\|Z\|)` [1][2] | `(1 − Φ(Z)) × 2` ✗ | `1 − Φ(\|Z\|)` ✓ | `2 × (1 − Φ(\|Z\|))` | `1 − Φ(\|Z\|)` ✓ |
+| p-value formula | normal approximation of z [1]; conditional permutation [2] | `(1 − Φ(Z)) × 2` ✗ | permutation pseudo p, one-tailed | `2 × (1 − Φ(\|Z\|))` | permutation pseudo p, one-tailed; `1 − Φ(\|Z\|)` with 0 permutations ✓ |
 | Z-score sign flip | None | `if mean(y) ≤ 0: Z ← −Z` ✗ | None | None | None ✓ |
 | Weight type | Binary [1] | `binary=False` (continuous) | `binary=True` ✓ | Binary (default) | binary only ✓ (since v4.1) |
 | Distance metric | Euclidean | Manhattan (p=1) | Euclidean | Euclidean | Euclidean ✓ (configurable) |
@@ -523,7 +557,7 @@ Because this plugin supports permutation-based p-values (via `esda`), the only s
 
 ### p-value threshold correspondence table
 
-Under `1 − Φ(|Z|)` (this plugin default and GeoDa convention):
+Under `1 − Φ(|Z|)` (this plugin with permutations = 0):
 
 | |Z| threshold | p_value threshold | Confidence level | Label |
 |---|---|---|---|---|
@@ -545,17 +579,17 @@ The **Two-tailed p-value** option in v4 (`p × 2`) replicates the two-tailed con
 
 ### References for this audit
 
-[1] Ord, J.K. & Getis, A. (1995). *Local Spatial Autocorrelation Statistics: Distributional Issues and an Application*. Geographical Analysis, 27(4), 286–306. - defines Gi*, p-value as `1 − Φ(|Z|)` and binary distance-band weights as the standard form.
+[1] Ord, J.K. & Getis, A. (1995). *Local Spatial Autocorrelation Statistics: Distributional Issues and an Application*. Geographical Analysis, 27(4), 286–306. - defines Gi\* with the self-weight included and its standardized z-score, evaluated against the normal distribution.
 
-[2] Anselin, L. (1995). *Local Indicators of Spatial Association - LISA*. Geographical Analysis, 27(2), 93–115. - defines significance classification by p-value threshold and cluster direction by sign of the local statistic.
+[2] Anselin, L. (1995). *Local Indicators of Spatial Association - LISA*. Geographical Analysis, 27(2), 93–115. - defines the local Moran's I, its conditional permutation test, significance classification by p-value threshold and cluster direction by sign of the local statistic.
 
-[3] GeoDa 1.22 documentation: https://geodacenter.github.io/workbook/6a_local_auto/lab6a.html - demonstrates p_value-primary classification with `1 − Φ(|Z|)`.
+[3] GeoDa workbook, local spatial autocorrelation: https://geodacenter.github.io/workbook/6a_local_auto/lab6a.html - p_value-primary significance and cluster maps, with p-values from conditional permutation (pseudo p).
 
 [4] Documentation of the hot spot analysis (Getis-Ord Gi\*) tool of a widely used commercial GIS - uses two-tailed p and classifies by Z_score ranges. Numerically equivalent to one-tailed classification under the normal approximation but diverges for permutation p-values.
 
 [5] Oxoli, D., Prestifilippo, G., Bertocchi, D., Zurbaràn, M. (2017). *Enabling spatial autocorrelation mapping in QGIS: The Hotspot Analysis Plugin*. GEAM, 151(2), 45–50. - original publication of the danioxoli plugin (v1).
 
-[6] esda library - `G_Local.p_norm` returns `1 − Φ(Z)` with signed Z (directional). This plugin overrides it with `scipy.stats.norm.sf(np.abs(z_arr))` to use `1 − Φ(|Z|)` as in [1][2][3].
+[6] esda library (PySAL), `G_Local` and `Moran_Local`: https://pysal.org/esda/ - provides the statistics, permutations and analytical Gi\* z-score used by this plugin. The plugin computes the p-values itself from esda's z-scores and permutations (see *P-values*).
 
 ---
 
@@ -616,9 +650,9 @@ The `p_fdr` field applies the **Benjamini-Hochberg (BH) procedure** to control t
 
 ## NULL / NaN Value Handling
 
-Features with `NULL` or `NaN` in the analysis field are **automatically excluded** from computation. Their output fields (`Z_score`, `p_value`, `q_value`, `p_fdr`) will contain `NaN`. A warning is printed in the processing log listing how many features were excluded.
+Features with `NULL` or `NaN` in the analysis field are **automatically excluded** from computation. Their output fields contain `NaN` (`Z_score`, `p_value`, `p_fdr`, `LISA_I`, `SP_LAG`) or `NULL` (`q_value`, `CLUSTER`). A warning is printed in the processing log listing how many features were excluded.
 
-This is the same approach used by GeoDa (Caldas de Castro & Singer 2006). The alternatives, treating NaN as zero or raising an error, would either silently distort results or prevent analysis on datasets that naturally contain gaps.
+The alternatives, treating NaN as zero or raising an error, would either silently distort results or prevent analysis on datasets that naturally contain gaps.
 
 **Technical background:** the `esda` library uses `y.mean()` and `y.std()` (not their NaN-safe equivalents), so a single NULL value corrupts the mean and standard deviation used to compute the statistic for *all* features. Excluding NaN features before passing the array to `esda` prevents this silent corruption.
 
@@ -631,16 +665,17 @@ This is the same approach used by GeoDa (Caldas de Castro & Singer 2006). The al
 ## References
 
 **Statistical Foundations**  
-- Getis, A.; Ord, J.K. (1992). *The Analysis of Spatial Association by Use of Distance Statistics*. Geographical Analysis, 24(3), 189–206.  
+- Getis, A.; Ord, J.K. (1992). *The Analysis of Spatial Association by Use of Distance Statistics*. Geographical Analysis, 24(3), 189–206. https://doi.org/10.1111/j.1538-4632.1992.tb00261.x  
+- Ord, J.K.; Getis, A. (1995). *Local Spatial Autocorrelation Statistics: Distributional Issues and an Application*. Geographical Analysis, 27(4), 286–306. https://doi.org/10.1111/j.1538-4632.1995.tb00912.x  
 - Getis, A.; Ord, J.K. (1996). *Local Spatial Statistics: An Overview*. In Longley & Batty (Eds.), Spatial Analysis: Modelling in a GIS Environment.  
-- Anselin, L. (1995). *Local Indicators of Spatial Association - LISA*. Geographical Analysis, 27(2), 93–115.  
-- Wartenberg, D. (1985). *Multivariate Spatial Correlation: A Method for Exploratory Geographical Analysis*. Geographical Analysis, 17(4), 263–283.  
+- Anselin, L. (1995). *Local Indicators of Spatial Association - LISA*. Geographical Analysis, 27(2), 93–115. https://doi.org/10.1111/j.1538-4632.1995.tb00338.x  
+- Wartenberg, D. (1985). *Multivariate Spatial Correlation: A Method for Exploratory Geographical Analysis*. Geographical Analysis, 17(4), 263–283. https://doi.org/10.1111/j.1538-4632.1985.tb00849.x  
 - Anselin, L., Syabri, I. & Smirnov, O. (2002). *Visualizing Multivariate Spatial Correlation with Dynamically Linked Windows*. In Anselin & Rey (Eds.), New Tools for Spatial Data Analysis. CSISS.  
 
 **Methodological Background**  
 - de Smith, M., Goodchild, M., Longley, P. (2015). *Geospatial Analysis* (5th edition).  
 - Rey, S.J. & Anselin, L. (2010). *PySAL: A Python Library of Spatial Analytical Methods*. In Fischer & Getis (Eds.), Handbook of Applied Spatial Analysis. Springer.  
-- Caldas de Castro, M. & Singer, B.H. (2006). *Controlling the False Discovery Rate: A New Application to Account for Multiple and Dependent Tests in Local Statistics of Spatial Association*. Geographical Analysis, 38(2), 180–208.
+- Caldas de Castro, M. & Singer, B.H. (2006). *Controlling the False Discovery Rate: A New Application to Account for Multiple and Dependent Tests in Local Statistics of Spatial Association*. Geographical Analysis, 38(2), 180–208. https://doi.org/10.1111/j.0016-7363.2006.00682.x
 
 **Original Plugin Citation**  
 _Oxoli, D., Prestifilippo, G., Bertocchi, D., Zurbaràn, M. (2017).  
@@ -668,6 +703,18 @@ Latest presentation available here: http://www.slideshare.net/danieleoxoli/hotsp
 
 ---
 
+## How to cite
+
+If you use this plugin in published work, please cite the plugin version and the original publication:
+
+> Cereda Junior, A., Oxoli, D., Prestifilippo, G., Bertocchi, D., Zurbaràn, M. (2026). *Hotspot Analysis: LISA statistics for QGIS*, version 4.1.0. https://github.com/geografiadascoisas/HotSpotAnalysis_Plugin
+
+> Oxoli, D., Prestifilippo, G., Bertocchi, D., Zurbaràn, M. (2017). Enabling spatial autocorrelation mapping in QGIS: The Hotspot Analysis Plugin. *GEAM. Geoingegneria Ambientale e Mineraria*, 151(2), 45–50.
+
+The repository includes a `CITATION.cff` file, so GitHub also offers this citation under *Cite this repository*.
+
+---
+
 ## License
 
 _The Hotspot Analysis plugin is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation._
@@ -683,13 +730,3 @@ ___
  [GISdevio]: <https://gisdev.io/en?lang=en>
  [Politecnico Di Milano]: <https://www.polimi.it/>
  [Geografia das Coisas]: <https://github.com/geografiadascoisas>
- [PySAL]: <https://pysal.org/>
- [Getis and Ord, 1992]: <http://onlinelibrary.wiley.com/doi/10.1111/j.1538-4632.1992.tb00261.x/full>
- [Geospatial Analysis - 5th Edition, 2015 - de Smith, Goodchild, Longley]: <http://www.spatialanalysisonline.com/HTML/index.html?local_indicators_of_spatial_as.htm>
- [OSGeo4W Shell]:<http://trac.osgeo.org/osgeo4w/>
- [Getis and Ord, 1996]: <http://onlinelibrary.wiley.com/doi/10.1111/j.1538-4632.1995.tb00912.x/pdf>
- [Anselin, 1995]: <http://onlinelibrary.wiley.com/store/10.1111/j.1538-4632.1995.tb00338.x/asset/j.1538-4632.1995.tb00338.x.pdf;jsessionid=A8B95BCA3E3DAFED243732CC66B31B63.f02t01?v=1&t=j0hvb8t7&s=c3f30861dca953c035e5b1dbbc24ea6b659a82c5>
- [Wartenberg, 1985]:<http://onlinelibrary.wiley.com/store/10.1111/j.1538-4632.1985.tb00849.x/asset/j.1538-4632.1985.tb00849.x.pdf?v=1&t=j0uyit1b&s=7ad70b665f08164ec74068d58eedf6f65e072dfa>
- [Anselin et al., 2002]:<https://pdfs.semanticscholar.org/4e34/bd70317377971ba8df7259288b972ad6a239.pdf>
- [previous version here]:<https://github.com/danioxoli/HotSpotAnalysis_Plugin/tree/qgis3>
- [here]:<https://www.youtube.com/watch?v=lnDkbdKKJXM&ab_channel=AMDGS>
