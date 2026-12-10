@@ -632,4 +632,4 @@ ___
 
  [GISdevio]: <https://gisdev.io/en?lang=en>
  [Politecnico Di Milano]: <https://www.polimi.it/>
- [Geografia das Coisas]: <https://github.com/geografiadascoisas>
+ [Geografia das Coisas]: <https://geografiadascoisas.com.br>
