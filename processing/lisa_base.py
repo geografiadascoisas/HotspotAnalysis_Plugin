@@ -208,7 +208,7 @@ class LisaAlgorithm(QgsProcessingAlgorithm):
 
         param = QgsProcessingParameterBoolean(
             self.TWO_TAILED,
-            'Two-tailed p-value  (v1 compatibility, see help)',
+            'Two-tailed p-value (as in plugin v1 and v3.x)',
             defaultValue=False,
         )
         param.setHelp(two_tailed_help)
@@ -531,10 +531,10 @@ class MoranAlgorithm(LisaAlgorithm):
     def _add_moran_inference_parameters(self):
         self._add_inference_parameters(
             'Random permutations', 1,
-            'Monte Carlo simulations to compute the p-value. Default 999 '
-            '(Anselin 1995; Ord &amp; Getis 1995). At least '
+            'Monte Carlo simulations to compute the p-value (conditional permutation, '
+            'Anselin 1995). Default 999. At least '
             '1 is required: esda offers no analytical approximation for local Moran\'s I.',
-            'Compatibility with plugin v1 output. Not recommended; one-tailed is the standard.',
+            'Doubles the p-value, as in plugin versions 1 and 3.x. One-tailed is the default.',
             with_seed=True,
         )
 

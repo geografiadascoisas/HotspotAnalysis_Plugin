@@ -68,7 +68,7 @@ The Moran algorithms are `hotspotanalysis:moranlocal` (parameter `FIELD`) and `h
 
 ## NEW in Version 4.1
 
-- **Gi\* follows Ord & Getis (1995) exactly**: Gi\* now uses binary weights only and ignores row standardization (see *Binary weights* and *Validation*).
+- **Gi\*: binary weights only**: the Gi\* z-score follows the Ord & Getis (1995) formula; row standardization, which has no effect on it, is ignored (see *Binary weights* and *Validation*).
 - **Row standardization is on by default for both Moran algorithms**, as in GeoDa. `LISA_I` and `SP_LAG` then equal GeoDa's values.
 - **New Moran output fields** `LISA_I`, `SP_LAG`, `CLUSTER`, and a **Random Seed** parameter in all three algorithms.
 - **Simpler dialogs**: essential parameters first; distance metric, threshold optimisation, two-tailed p-value and seed under *Advanced Parameters*.
@@ -81,12 +81,12 @@ The Moran algorithms are `hotspotanalysis:moranlocal` (parameter `FIELD`) and `h
 
 - **Processing framework migration**: all three algorithms are now available in the QGIS Processing Toolbox, Graphical Modeler and Python console (`processing.run(…)`). No custom dialog.
 - **Qt5/Qt6 compatible** via `qgis.PyQt` - works on QGIS 3.22+ and QGIS 4.x.
-- **Scientific corrections** aligned with GeoDa and original references:
-  - `G_Local` now uses `star=True` - the correct definition of Gi* (previously missing, causing Gi to be computed instead)
-  - p-values use `1 − Φ(|Z|)` - one-tailed with absolute Z-score, consistent with Anselin (1995) and Ord & Getis (1995). The esda default `1 − Φ(Z)` (signed, directional) caused cold spots to be invisible; fixed. Optional **Two-tailed p-value** checkbox for v1/v3.x compatibility
+- **Methodological changes** aligned with GeoDa and the original references:
+  - `G_Local` now uses `star=True` - the correct definition of Gi* (missing in v3.x, which computed Gi instead)
+  - p-values are one-tailed (v1 and v3.x reported two-tailed p-values); the **Two-tailed p-value** option reproduces the earlier convention
 - **New user parameters**:
   - **Binary vs continuous weights** (`binary=True/False`) - choose between binary (0/1) neighbourhood weights or continuous distance-decay weights
-  - **Distance metric** - Euclidean (p=2, standard) or Manhattan (p=1, original danioxoli default)
+  - **Distance metric** - Euclidean (p=2, standard) or Manhattan (p=1)
 - **Automatic threshold detection** using maximum nearest-neighbour distance (KDTree-based), applied when no threshold is provided
 - Full scientific documentation in this README with formulas, parameter rationale and GeoDa alignment table
 
@@ -121,7 +121,7 @@ Milano in 2017. Over time, updates to Python libraries and QGIS itself broke
 several parts of it - the plugin simply stopped working on QGIS 3.22 and
 above. **Version 3** was a public release to bring it back to life: fixing
 library compatibility, interface errors and basic stability. The calculations
-themselves were not touched.
+themselves were not reviewed.
 
 But something had always bothered me: even when it worked, the results did not
 consistently match those from reference implementations. That methodological
@@ -131,7 +131,7 @@ discrepancy was the real motivation for going further.
 methodological revision - and the one that finally felt worth the effort of
 doing properly. The calculations were reviewed step by step against Anselin's
 LISA framework, correcting a silent error in the Gi* statistic (`star=True`
-was missing) and fixing the p-value formula for cold spots. The plugin now
+was missing). The plugin now
 aligns with current community best practices and produces results consistent
 with reference implementations.
 
@@ -147,33 +147,6 @@ current or future version of QGIS, scientifically sound and open to everyone.
 
 If you find errors or have questions, please open an issue on GitHub -
 methodological questions especially welcome.
-
----
-
-## NEW in Version 3.0.2
-
-- Dependency Guard (blocking): the plugin now checks for required libraries (libpysal, esda) before starting. If missing, QGIS shows a clear message and the dialog does not open.
-- Layer Guard (blocking): if the user clicks the plugin icon with no shapefile (.shp) vector layers loaded a message is displayed. The dialog will not open until the requirement is met.
-- Cross-platform installation guidance: the plugin now provides system-appropriate instructions (Windows OSGeo4W, macOS app bundle Python, Linux package Python).
-- Runtime stability improvements: hardened early-return logic; better detection of numeric fields; safer handling of NaN and missing values
-- More explicit feedback to the user
-
----
-
-## Key Improvements in Version 3.x
-
-- Full migration from deprecated PySAL imports to **libpysal** and **esda**
-- Rewritten and validated Z-score and p-value calculations for Gi\* and Moran
-- Proper handling of q-values (Moran only)
-- **KDTree-based** distance threshold estimation (with O(n²) fallback)
-- Stable construction of:
-  - Fixed Distance Band weights  
-  - K-nearest neighbors (KNN)  
-  - Queen contiguity weights
-- Improved output layer writer with robust NaN handling
-- Only numeric fields are offered for analysis
-- Better stability on Windows (stdout/stderr guards)
-- General code cleanup and removal of legacy logic
 
 ---
 
@@ -317,7 +290,7 @@ Gi* = ────────────────────────�
 
 where `w*_ij` are the spatial weights **including the diagonal** (location i is its own neighbour), `x̄` is the global mean, `s` is the global standard deviation and `n` is the number of observations.
 
-**Gi vs Gi\*:** The non-starred Gi excludes location i from its own weighted sum (zero diagonal). The Gi\* includes it (`star=True`). This plugin always computes **Gi\***, which is the form implemented in GeoDa and in commercial GIS, and the form most commonly reported in the literature.
+**Gi vs Gi\*:** The non-starred Gi excludes location i from its own weighted sum (zero diagonal). The Gi\* includes it (`star=True`). This plugin always computes **Gi\***, which is also offered by GeoDa and by commercial GIS, and is the form most commonly reported in the literature.
 
 ---
 
@@ -378,7 +351,7 @@ Queen's Contiguity is available for polygon layers only; selecting it with a poi
 
 ### Distance threshold (Distance Band)
 
-The minimum distance that ensures every point has at least one neighbour. If left blank, the plugin computes this automatically as the maximum nearest-neighbour distance across all points (Ord & Getis 1995, recommended practice), measured with the selected *Distance metric*.
+The minimum distance that ensures every point has at least one neighbour. If left blank, the plugin computes this automatically as the maximum nearest-neighbour distance across all points, measured with the selected *Distance metric*.
 
 Fixed in v4.1.0: up to v4.0.x this automatic distance was always Euclidean (with Manhattan selected, 16 of the 4000 demo points had no neighbour), and a rounding difference between the plugin and libpysal could leave the farthest feature without neighbours, or drop some of several equidistant neighbours (on the regular demo polygon grid, cells had 1 to 4 neighbours instead of 4).
 
@@ -404,7 +377,7 @@ The maximum is taken even when no distance in the range shows significant autoco
 | Option | Parameter | When to use |
 |---|---|---|
 | **Euclidean (p=2)** | Standard straight-line distance | Default for geographic data in projected CRS. GeoDa default. |
-| **Manhattan (p=1)** | Sum of absolute differences in each axis | Grid-like urban street networks. Original danioxoli default. |
+| **Manhattan (p=1)** | Sum of absolute differences in each axis | Grid-like urban street networks. |
 
 ### Row standardization
 
@@ -421,7 +394,7 @@ Divides each weight by the row sum so all rows sum to 1.
 | **999** | Default for all algorithms; follows GeoDa and PySAL conventions |
 | **9999** | Higher precision; use for publication-quality results |
 
-All three algorithms default to **999 permutations**, consistent with GeoDa and PySAL/esda (Anselin 1995; Ord & Getis 1995). The permutation procedure is statistically identical across Gi*, Local Moran's I, and Bivariate Local Moran's I; there is no methodological basis for using a different default between them. For Gi\*, set to 0 for a fast analytical approximation (normal distribution), which is less robust for small or irregular neighbourhood structures. `esda` provides no analytical approximation for local Moran's I, so both Moran algorithms require at least 1 permutation (as in GeoDa).
+All three algorithms default to **999 permutations**, consistent with GeoDa and PySAL/esda; the conditional permutation test follows Anselin (1995). The permutation procedure is statistically identical across Gi*, Local Moran's I, and Bivariate Local Moran's I; there is no methodological basis for using a different default between them. For Gi\*, set to 0 for a fast analytical approximation (normal distribution), which is less robust for small or irregular neighbourhood structures. `esda` provides no analytical approximation for local Moran's I, so both Moran algorithms require at least 1 permutation (as in GeoDa).
 
 ---
 
@@ -449,25 +422,6 @@ where Φ is the standard normal CDF. The Moran algorithms always use permutation
 
 In both cases `Z_score` gives the direction (sign) and `p_value` the significance. For Gi\*, `Z_score` is always the analytical z-score; for the Moran algorithms it is the z-score of the observed value against the permutation distribution (as in esda).
 
-Under the normal approximation, the p-value thresholds correspond to these |Z| values:
-
-| |Z| | p (one-tailed \|Z\|) | Confidence level |
-|---|---|---|
-| ≥ 1.65 | ≤ 0.050 | 90% |
-| ≥ 1.96 | ≤ 0.025 | 95% |
-| ≥ 2.58 | ≤ 0.005 | 99% |
-
-### Why |Z|, not the signed Z?
-
-Using the raw signed Z in `1 − Φ(Z)` gives a **directional** p-value:
-
-- For hot spots (Z > 0): `1 − Φ(Z)` → small → correctly identified as significant
-- For cold spots (Z < 0): `1 − Φ(Z)` → close to 1 → cold spots **never appear significant**
-
-This is methodologically wrong: a cold spot at Z = −2.58 is just as statistically significant as a hot spot at Z = +2.58. Using `1 − Φ(|Z|)` treats both directions correctly and symmetrically. The **direction** of the cluster (hot or cold) is already encoded in the sign of the Z_score - p_value is the measure of significance, not of direction.
-
-Up to v3.x the plugin used the signed form, which made cold spots invisible in the output style. Since v4.0, the analytical Gi\* p-value uses `1 − Φ(|Z|)`, and the permutation p-values of all three algorithms are counted in the tail of the observed value, which is the same principle.
-
 ### Default QML classification
 
 **Gi\*:** the default output style classifies features using **p_value as the primary significance criterion** and **sign(Z_score) as the secondary direction criterion**. This approach follows GeoDa and the original references: p_value measures whether the association is statistically significant; the sign of Z_score identifies the direction (hot or cold cluster).
@@ -486,110 +440,57 @@ Under the normal approximation with `1 − Φ(|Z|)`, the p_value thresholds corr
 
 **Local Moran's I (univariate and bivariate):** the default style shows the quadrant `q_value` (HH, LH, LL, HL) of features with `p_value ≤ 0.05`, and "Not Significant" otherwise.
 
-### Two-tailed option (v1 compatibility)
+### Confidence labels
 
-Checking **Two-tailed p-value** doubles the default p:
+The style labels read the one-tailed p-value in two-tailed terms: a one-tailed p ≤ 0.05 corresponds to a two-tailed p ≤ 0.10, that is, 90% confidence.
+
+| \|Z\| (normal approximation) | one-tailed `p_value` | two-tailed p | Style label |
+|---|---|---|---|
+| ≥ 1.645 | ≤ 0.050 | ≤ 0.10 | 90% confidence |
+| ≥ 1.960 | ≤ 0.025 | ≤ 0.05 | 95% confidence |
+| ≥ 2.576 | ≤ 0.005 | ≤ 0.01 | 99% confidence |
+
+### Two-tailed option
+
+Checking **Two-tailed p-value** doubles the p-value:
 
 ```
 p_two = min(2 × p, 1.0)
 ```
 
-This replicates v3.x/v1 plugin behavior and also matches the convention used by a major commercial GIS implementation. Use this option to compare outputs with v3.x results or with external analyses computed with two-tailed p-values. One-tailed remains the recommended default.
-
-> **Note for users of v3.x:** v3.x applied a two-tailed conversion using the *signed* Z-score (`p_norm * 2`, where `p_norm = 1 − Φ(Z)`), which caused cold spots to receive p ≈ 1.0 and disappear from the output style. v4.0 corrects this: uses `1 − Φ(|Z|)` so hot and cold spots are treated symmetrically and classifies features by p_value (primary) + sign(Z_score) (direction), aligned with GeoDa and Anselin (1995).
+This is the convention of versions 1 and 3.x of this plugin and of some commercial GIS software; use it to compare with those results. The style thresholds do not change, so with this option fewer features are classified as significant.
 
 ---
 
-## Alignment with GeoDa and original references
+## Alignment with GeoDa
 
-| Aspect | GeoDa | This plugin (v4) |
+| Aspect | GeoDa | This plugin (v4.1) |
 |---|---|---|
-| Gi* variant | star=True | star=True ✓ |
-| P-value direction | one-tailed | one-tailed ✓ |
-| Distance band default | binary=True | binary=True ✓ (configurable) |
-| KNN distance | Euclidean (p=2) | Euclidean ✓ (configurable) |
-| Row standardization (Moran) | always on | on by default ✓ (configurable) |
-| Row standardization (Gi\*) | always on | ignored (no effect on Gi\* z) |
-| Quadrants HH/LH/LL/HL | 1/2/3/4 | 1/2/3/4 ✓ |
-| Computation engine | C++ (GeoDa) | libpysal/esda (PySAL) |
+| Gi\* | Local G and G\* | Gi\* (`star=True`) |
+| p-value | permutation pseudo p, one-tailed | same; analytical p with 0 permutations (Gi\* only) |
+| Permutations (default) | 999 | 999 |
+| Distance band weights | binary | binary (continuous optional for Local Moran's I) |
+| Distance metric | Euclidean | Euclidean (Manhattan optional) |
+| Row standardization (Local Moran's I) | always on | on by default |
+| Cluster codes | 1=HH, 2=LL, 3=LH, 4=HL | `CLUSTER` uses the same codes; `q_value` uses the PySAL codes 1=HH, 2=LH, 3=LL, 4=HL |
+| Computation engine | C++ | libpysal/esda (PySAL) |
 
-The libpysal/esda library is maintained by the **PySAL developers network**, which shares the same scientific lineage as GeoDa (both rooted in Luc Anselin's work at the GeoDa Center). The formulas are identical; only the implementation language differs.
-
----
-
-## Implementation Audit: v1, GeoDa, a commercial GIS and the Literature
-
-This section documents a systematic comparison of implementation choices across four reference points: the original danioxoli plugin (v1/v3.x), GeoDa 1.22, a widely used commercial GIS and the scientific literature (Anselin 1995; Ord & Getis 1995). The audit drove all corrections introduced in v4 and is provided here so that results can be independently reproduced and compared.
+The libpysal/esda library is maintained by the **PySAL developers network**, which shares the same scientific lineage as GeoDa (both rooted in Luc Anselin's work). For Local Moran's I the plugin's values match GeoDa's (see *Validation*).
 
 ---
 
-### Full comparison table (Getis-Ord Gi*)
+## Changes from earlier versions of this plugin
 
-| Aspect | Literature | danioxoli v1/v3.x | GeoDa 1.22 | Commercial GIS | **This plugin (v4)** |
-|---|---|---|---|---|---|
-| Gi* variant (`star`) | `star=True` [1] | `star=False` ✗ | `star=True` ✓ | `star=True` ✓ | `star=True` ✓ |
-| p-value formula | normal approximation of z [1]; conditional permutation [2] | `(1 − Φ(Z)) × 2` ✗ | permutation pseudo p, one-tailed | `2 × (1 − Φ(\|Z\|))` | permutation pseudo p, one-tailed; `1 − Φ(\|Z\|)` with 0 permutations ✓ |
-| Z-score sign flip | None | `if mean(y) ≤ 0: Z ← −Z` ✗ | None | None | None ✓ |
-| Weight type | Binary [1] | `binary=False` (continuous) | `binary=True` ✓ | Binary (default) | binary only ✓ (since v4.1) |
-| Distance metric | Euclidean | Manhattan (p=1) | Euclidean | Euclidean | Euclidean ✓ (configurable) |
-| Map classification | p_value primary [1][2] | Z-score ranges only | p_value primary ✓ | Z-score ranges (≡ two-tailed p) | p_value primary ✓ |
-| Output field names | - | `Z-score`, `p-value` (hyphens) ✗ | - | - | `Z_score`, `p_value` (underscores) ✓ |
+Checked against the source code of the earlier versions.
 
-For Local Moran's I the same p-value and classification principles apply. The `q_value` quadrant encoding (1=HH, 2=LH, 3=LL, 4=HL) matches GeoDa and Anselin (1995) in all versions.
-
----
-
-#### Note on `binary=False` (continuous weights)
-
-The original plugin used `DistanceBand(coords, threshold=d, binary=False)`, applying distance-decay weights instead of the binary 0/1 weights used by GeoDa and most published applications. This is not incorrect - continuous weights are consistent with the theoretical formulation of Getis & Ord (1992) - but it diverges from the GeoDa default without documentation and produces different numerical results. In v4.0, `binary=True` became the default (GeoDa convention). Since v4.1, Gi\* accepts binary weights only (see *Binary weights*); continuous weights remain available for Local Moran's I.
-
----
-
-### Why p_value primary is scientifically mandatory for permutation tests
-
-Both the commercial GIS (Z-score ranges) and v1 (Z-score × 2) imply classification by Z magnitude. Under the **normal approximation**, classifying by |Z| ≥ 1.96 and by analytic p ≤ 0.025 are mathematically equivalent, so the distinction appears cosmetic.
-
-However, with **permutation-based p-values** the two diverge: a feature may have |Z| ≥ 1.96 under the analytic normal distribution but `p_sim > 0.025` under the empirical permutation distribution (or vice versa). In that case, using the Z magnitude classification ignores the permutation test result and produces misleading output.
-
-Because this plugin supports permutation-based p-values (via `esda`), the only scientifically correct approach is to classify by **p_value** (whether analytic or permutation) with the sign of Z_score as the secondary direction criterion. This is the approach implemented in GeoDa and described in Anselin (1995, p. 103).
-
----
-
-### p-value threshold correspondence table
-
-Under `1 − Φ(|Z|)` (this plugin with permutations = 0):
-
-| |Z| threshold | p_value threshold | Confidence level | Label |
-|---|---|---|---|---|
-| |Z| ≥ 1.645 | p ≤ 0.050 | 90% | hotspot/coldspot 90% confidence |
-| |Z| ≥ 1.960 | p ≤ 0.025 | 95% | hotspot/coldspot 95% confidence |
-| |Z| ≥ 2.576 | p ≤ 0.005 | 99% | hotspot/coldspot 99% confidence |
-
-Under `2 × (1 − Φ(|Z|))` (two-tailed convention of the commercial GIS):
-
-| |Z| threshold | two-tailed p threshold | Commercial GIS label |
+| Aspect | v1 (original) | v3.x | v4.1 |
 |---|---|---|---|
-| |Z| ≥ 1.645 | p ≤ 0.100 | 90% confidence |
-| |Z| ≥ 1.960 | p ≤ 0.050 | 95% confidence |
-| |Z| ≥ 2.576 | p ≤ 0.010 | 99% confidence |
-
-The **Two-tailed p-value** option in v4 (`p × 2`) replicates the two-tailed convention of the commercial GIS and of v3.x and shifts p_value thresholds accordingly.
-
----
-
-### References for this audit
-
-[1] Ord, J.K. & Getis, A. (1995). *Local Spatial Autocorrelation Statistics: Distributional Issues and an Application*. Geographical Analysis, 27(4), 286–306. - defines Gi\* with the self-weight included and its standardized z-score, evaluated against the normal distribution.
-
-[2] Anselin, L. (1995). *Local Indicators of Spatial Association - LISA*. Geographical Analysis, 27(2), 93–115. - defines the local Moran's I, its conditional permutation test, significance classification by p-value threshold and cluster direction by sign of the local statistic.
-
-[3] GeoDa workbook, local spatial autocorrelation: https://geodacenter.github.io/workbook/6a_local_auto/lab6a.html - p_value-primary significance and cluster maps, with p-values from conditional permutation (pseudo p).
-
-[4] Documentation of the hot spot analysis (Getis-Ord Gi\*) tool of a widely used commercial GIS - uses two-tailed p and classifies by Z_score ranges. Numerically equivalent to one-tailed classification under the normal approximation but diverges for permutation p-values.
-
-[5] Oxoli, D., Prestifilippo, G., Bertocchi, D., Zurbaràn, M. (2017). *Enabling spatial autocorrelation mapping in QGIS: The Hotspot Analysis Plugin*. GEAM, 151(2), 45–50. - original publication of the danioxoli plugin (v1).
-
-[6] esda library (PySAL), `G_Local` and `Moran_Local`: https://pysal.org/esda/ - provides the statistics, permutations and analytical Gi\* z-score used by this plugin. The plugin computes the p-values itself from esda's z-scores and permutations (see *P-values*).
+| Gi\* variant | Gi\* (`star=True`) | Gi (`star` missing) | Gi\* (`star=True`) |
+| p-value | two-tailed | two-tailed | one-tailed (two-tailed optional) |
+| Sign of the z-score | inverted when the mean of the field is ≤ 0 | not inverted | not inverted |
+| Distance band weights | continuous (`binary=False`) | binary | binary (continuous optional for Local Moran's I) |
+| KNN distance | Manhattan (p=1) | Euclidean | Euclidean (Manhattan optional) |
+| Output field names | `Z-score`, `p-value`, `q-value` | `Z-score`, `p-value`, `q-value` | `Z_score`, `p_value`, `q_value` and new fields |
 
 ---
 
@@ -675,6 +576,8 @@ The alternatives, treating NaN as zero or raising an error, would either silentl
 **Methodological Background**  
 - de Smith, M., Goodchild, M., Longley, P. (2015). *Geospatial Analysis* (5th edition).  
 - Rey, S.J. & Anselin, L. (2010). *PySAL: A Python Library of Spatial Analytical Methods*. In Fischer & Getis (Eds.), Handbook of Applied Spatial Analysis. Springer.  
+- PySAL esda documentation: https://pysal.org/esda/  
+- GeoDa workbook, local spatial autocorrelation: https://geodacenter.github.io/workbook/6a_local_auto/lab6a.html  
 - Caldas de Castro, M. & Singer, B.H. (2006). *Controlling the False Discovery Rate: A New Application to Account for Multiple and Dependent Tests in Local Statistics of Spatial Association*. Geographical Analysis, 38(2), 180–208. https://doi.org/10.1111/j.0016-7363.2006.00682.x
 
 **Original Plugin Citation**  
